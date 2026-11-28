@@ -63,6 +63,9 @@ function percentValue(v){
  const n=Number(s);if(!Number.isFinite(n)||n<0||n>(marked?100:1))return null;
  return marked?n:n*100;
 }
+// Hole distributions are already percentage points (0–100), unlike finish probabilities.
+function americanFromHolePercent(v){if(typeof v!=="number"||!Number.isFinite(v)||v<=0||v>=100)return null;return v>=50?-Math.round(100*v/(100-v)):Math.round(100*(100-v)/v);}
+function formatHoleProbability(v){if(typeof v!=="number"||!Number.isFinite(v)||v<0||v>100)return "—";const odds=americanFromHolePercent(v);return v.toFixed(1)+"% ("+(odds===null?"—":odds>0?"+"+odds:String(odds))+")";}
 function formatFinishPercent(v){const n=percentValue(v);return n===null?"—":n.toFixed(2)+"%";}
 function holeChartSeries(rows,round,course,waves){return waves.map(w=>({wave:w,holes:Array.from({length:18},(_,i)=>{const x=rows.find(r=>r.round===round&&r.course===course&&r.wave===w&&r.hole===i+1);return x&&Number.isFinite(x.delta)?x.delta:null;})}));}
 
@@ -91,5 +94,5 @@ function courseDisplayName(tour,event,id,library=[],feedCourses=[]){
  return key==="lakes gc"?"The Lakes GC":key;
 }
 
-const api={displayPlayerName,compactSnapshots,courseDisplayName,retrievalTimestamp,snapshotKey,collectSnapshots,parseHoleFeed,mergeWaves,metrics,history,parseLeaderboard,percentValue,formatFinishPercent,holeChartSeries};if(typeof module!=="undefined")module.exports=api;else root.GolfLiveMath=api;
+const api={americanFromHolePercent,formatHoleProbability,displayPlayerName,compactSnapshots,courseDisplayName,retrievalTimestamp,snapshotKey,collectSnapshots,parseHoleFeed,mergeWaves,metrics,history,parseLeaderboard,percentValue,formatFinishPercent,holeChartSeries};if(typeof module!=="undefined")module.exports=api;else root.GolfLiveMath=api;
 })(globalThis);

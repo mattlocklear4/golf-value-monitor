@@ -909,7 +909,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  const choose=(key)=>{
   for(const k of Object.keys(labels)){const active=k===key;panels[k].hidden=!active;buttons[k].setAttribute('aria-selected',String(active));buttons[k].tabIndex=active?0:-1;}
   if(key==='bestbets')renderBestBets();
-  if(key==='live'){if(!liveFrame.hasAttribute('src'))liveFrame.src=liveFrame.dataset.src;else requestAnimationFrame(fitLiveFrame);}
+  if(key==='live'){if(!liveFrame.hasAttribute('src'))liveFrame.src=liveFrame.dataset.src+'?v=holeodds7';else requestAnimationFrame(fitLiveFrame);}
   try{sessionStorage.setItem('gvm-v74-tab',key);}catch(e){}
  };
  for(const key of Object.keys(labels))buttons[key].addEventListener('click',()=>choose(key));

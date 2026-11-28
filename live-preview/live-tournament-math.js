@@ -23,11 +23,11 @@ function parseHoleFeed(payload){
    // Never infer whether a generic average is absolute or relative when it is ambiguous.
    if(delta===null&&par!==null&&absolute!==null&&absolute>=1.5&&absolute<=10)delta=absolute-par;
    if(delta!==null&&Math.abs(delta)>5)delta=null;
-   const n=positiveInt(pick(o,["n","count","num_scores","num_players","holes_played","sample_size","num_rounds"]));
+   const n=positiveInt(pick(o,["n","count","num_scores","num_players","holes_played","sample_size","num_rounds","players_thru"]));
    let bob=number(pick(o,["birdie_or_better_pct","bob_pct","birdie_plus_pct"])),pars=number(pick(o,["par_pct","pars_pct"])),bogey=number(pick(o,["bogey_or_worse_pct","bogey_plus_pct"]));
-   const b=positiveInt(pick(o,["birdie_or_better_count","bob_count"])),p=positiveInt(pick(o,["par_count","pars_count"])),g=positiveInt(pick(o,["bogey_or_worse_count","bogey_plus_count"]));
-   const eagle=positiveInt(pick(o,["eagle_or_better_count","eagles_count"])),birdie=positiveInt(pick(o,["birdie_count","birdies_count"])),bogeys=positiveInt(pick(o,["bogey_count","bogeys_count"])),double=positiveInt(pick(o,["double_or_worse_count","doubles_count"]));
-   if(n>0){if(bob===null){const t=b??sum([eagle,birdie]);if(t!==null)bob=100*t/n;}if(pars===null&&p!==null)pars=100*p/n;if(bogey===null){const t=g??sum([bogeys,double]);if(t!==null)bogey=100*t/n;}}
+   const b=positiveInt(pick(o,["birdie_or_better_count","bob_count"])),p=positiveInt(pick(o,["par_count","pars_count","pars"])),g=positiveInt(pick(o,["bogey_or_worse_count","bogey_plus_count"]));
+   const eagle=positiveInt(pick(o,["eagle_or_better_count","eagles_count","eagles_or_better"])),birdie=positiveInt(pick(o,["birdie_count","birdies_count","birdies"])),bogeys=positiveInt(pick(o,["bogey_count","bogeys_count","bogeys"])),double=positiveInt(pick(o,["double_or_worse_count","doubles_count","doubles_or_worse"]));
+   if(n>0){if([eagle,birdie,p,bogeys,double].every(x=>x!==null)&&eagle+birdie+p+bogeys+double!==n){issues.push("Score counts do not match players through.");}else{if(bob===null){const t=b??sum([eagle,birdie]);if(t!==null)bob=100*t/n;}if(pars===null&&p!==null)pars=100*p/n;if(bogey===null){const t=g??sum([bogeys,double]);if(t!==null)bogey=100*t/n;}}}
    if([bob,pars,bogey].some(x=>x!==null&&(x<0||x>100))||([bob,pars,bogey].every(x=>x!==null)&&Math.abs(bob+pars+bogey-100)>1)){bob=pars=bogey=null;issues.push("Unrecognized distribution units.");}
    if(n!==0&&(delta!==null||bob!==null||pars!==null||bogey!==null))rows.push({round,wave:effectiveWave,course,hole,par,n,delta,bob,pars,bogey});
   }
@@ -64,5 +64,20 @@ function percentValue(v){
 }
 function formatFinishPercent(v){const n=percentValue(v);return n===null?"—":n.toFixed(2)+"%";}
 function holeChartSeries(rows,round,course,waves){return waves.map(w=>({wave:w,holes:Array.from({length:18},(_,i)=>{const x=rows.find(r=>r.round===round&&r.course===course&&r.wave===w&&r.hole===i+1);return x&&Number.isFinite(x.delta)?x.delta:null;})}));}
-const api={parseHoleFeed,mergeWaves,metrics,history,parseLeaderboard,percentValue,formatFinishPercent,holeChartSeries};if(typeof module!=="undefined")module.exports=api;else root.GolfLiveMath=api;
+
+ // Use the server retrieval timestamp, not the unzoned DataGolf source timestamp.
+function retrievalTimestamp(feed){const s=feed?.fetched_at;if(typeof s!=="string"||!/(?:Z|[+-]\\d\\d:\\d\\d)$/i.test(s)||!Number.isFinite(Date.parse(s)))return null;return new Date(s).toISOString();}
+function snapshotKey(tour,event,at,course,round,wave){return at&&event&&course&&round&&wave?JSON.stringify([tour,event,at.slice(0,4),course,round,wave]):null;}
+function collectSnapshots(saved,rows,tour,event,at,sourceUpdated,currentRound){
+ if(!at||!event)return 0;let added=0;const groups=new Map();
+ for(const r of rows){const k=snapshotKey(tour,event,at,r.course,r.round,r.wave);if(!k)continue;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
+ for(const [k,g] of groups){const m=metrics(g);if(m.delta===null)continue;const rec=saved[k]??={samples:[]};const last=rec.samples.at(-1);const sample={at,sourceUpdated:sourceUpdated||null,delta:m.delta,bob:m.bob,pars:m.pars,bogey:m.bogey,observations:m.observations};
+ if(last&&Date.parse(at)<=Date.parse(last.at))continue;
+ const unchanged=last&&["delta","bob","pars","bogey","observations"].every(k=>last[k]===sample[k]);
+ if(unchanged&&(g[0].round!==currentRound||last.sourceUpdated===sample.sourceUpdated))continue;
+ rec.samples.push(sample);rec.samples=rec.samples.slice(-300);added++;
+ }return added;
+}
+
+const api={retrievalTimestamp,snapshotKey,collectSnapshots,parseHoleFeed,mergeWaves,metrics,history,parseLeaderboard,percentValue,formatFinishPercent,holeChartSeries};if(typeof module!=="undefined")module.exports=api;else root.GolfLiveMath=api;
 })(globalThis);

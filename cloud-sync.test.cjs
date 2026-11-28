@@ -116,7 +116,7 @@ test('cloud refresh retains a local edit made after the request started', async 
 });
 
 test('preview is isolated from production board and preferences tables', () => {
-  assert.match(html,/const CLOUD_TABLE=CLOUD_READ_ONLY_PREVIEW\?CLOUD_TEST_TABLE:'user_board_state'/);
+  assert.match(html,/const CLOUD_TABLE=CLOUD_READ_ONLY_PREVIEW\?CLOUD_TEST_TABLE:WORKSPACE\?'golf_tournament_boards':'user_board_state'/);
   assert.match(html,/if\(CLOUD_READ_ONLY_PREVIEW\)return \{data,preferences:\{\}\}/);
   assert.match(html,/CLOUD_READ_ONLY_PREVIEW&&url!==CLOUD_TEST_PROJECT/);
   assert.match(html,/cloudClient\.from\(CLOUD_TABLE\)\.update/);

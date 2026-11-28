@@ -207,7 +207,7 @@ if(!state||typeof state!=='object')state={};
 if(!state['1']&&!WORKSPACE&&!WORKSPACE_PILOT)state['1']={players:INITIAL,odds:{},par:71,field:-1.30,divisor:4.1,uploaded:'Bundled Round 1 example'};
 const BOOKS=['DraftKings','FanDuel','Caesars','Fanatics'];
 for(const k of ['1','2','3','4']){let d=state[k];if(!d)continue;if(!d.books||typeof d.books!=='object')d.books={};if(d.odds&&Object.keys(d.odds).length&&!d.books.DraftKings)d.books.DraftKings={...d.odds};if(!d.bookUpdated)d.bookUpdated={};}
-let current=localStorage.getItem(workspaceKey('gvm-selected-round'))||'1';if(!['1','2','3','4'].includes(current))current='1';let sort='roi';
+let current=WORKSPACE?sharedRound({rounds:state},localStorage.getItem(workspaceKey('gvm-selected-round'))||'1'):localStorage.getItem(workspaceKey('gvm-selected-round'))||'1';if(!['1','2','3','4'].includes(current))current='1';let sort='roi';
 function roundData(){return state[current]||(state[current]={players:[],books:{},bookUpdated:{},par:71,field:-1.30,divisor:4.1});}
 let cloudClient=null,cloudUser=null,cloudEnabled=false,cloudBusy=false,cloudTimer=null,cloudPending=false;
 let cloudPollTimer=null,cloudLastSaved='',cloudLastReceived='',cloudCheckRunning=false;

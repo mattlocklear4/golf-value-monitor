@@ -72,6 +72,18 @@ jobs:
           node --check live-preview/live-tournament-math.js
           mkdir -p _site/live-preview
           cp live-preview/index.html live-preview/live-preview.js live-preview/live-tournament-math.js _site/live-preview/
+      - name: Prepare production live tournament
+        run: |
+          node --check live-tournament/live-preview.js
+          node --check live-tournament/live-tournament-math.js
+          node - <<'JS'
+          const fs=require('fs');
+          const html=fs.readFileSync('index.html','utf8');
+          for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){if(m[1].trim())new Function(m[1]);}
+          if(!html.includes("live:'Live Tournament'")||!html.includes('data-src="live-tournament/"'))throw Error('Live tab missing');
+          JS
+          mkdir -p _site/live-tournament
+          cp live-tournament/index.html live-tournament/live-preview.js live-tournament/live-tournament-math.js _site/live-tournament/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

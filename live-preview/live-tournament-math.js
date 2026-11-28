@@ -79,5 +79,16 @@ function collectSnapshots(saved,rows,tour,event,at,sourceUpdated,currentRound){
  }return added;
 }
 
-const api={retrievalTimestamp,snapshotKey,collectSnapshots,parseHoleFeed,mergeWaves,metrics,history,parseLeaderboard,percentValue,formatFinishPercent,holeChartSeries};if(typeof module!=="undefined")module.exports=api;else root.GolfLiveMath=api;
+function compactSnapshots(samples){const fields=["delta","bob","pars","bogey","observations"];return samples.slice().sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)).filter((s,i,a)=>i===0||fields.some(k=>(s[k]??null)!==(a[i-1][k]??null)));}
+function courseDisplayName(tour,event,id,library=[],feedCourses=[]){
+ const key=String(id??"");if(!key)return "Unspecified course";
+ const raw=feedCourses.find(c=>String(c.course_key??c.course_code??c.course_id??c.course_num??c.course)===key);
+ const feedName=raw?.course_name??raw?.name;if(typeof feedName==="string"&&feedName.trim()&&!/^\d+$/.test(feedName.trim()))return feedName.trim();
+ const matches=[...new Set(library.filter(c=>String(c.course_id)===key&&c.tour===tour).map(c=>c.course_name).filter(Boolean))];if(matches.length===1)return matches[0];
+ if(tour==="pga"&&/rsm classic/i.test(event||"")){if(key==="776")return "Sea Island — Seaside";if(key==="889")return "Sea Island — Plantation";}
+ if(/^\d+$/.test(key))return "Course "+key;
+ return key==="lakes gc"?"The Lakes GC":key;
+}
+
+const api={compactSnapshots,courseDisplayName,retrievalTimestamp,snapshotKey,collectSnapshots,parseHoleFeed,mergeWaves,metrics,history,parseLeaderboard,percentValue,formatFinishPercent,holeChartSeries};if(typeof module!=="undefined")module.exports=api;else root.GolfLiveMath=api;
 })(globalThis);

@@ -661,7 +661,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  };
  const nav=document.createElement('nav');nav.className='gvm-tabs';nav.setAttribute('aria-label','Dashboard sections');
  const panels={};const buttons={};
- const labels={bestbets:'Best Bets',board:'Round Score Board',bob:'BoB Board',bogey:'Bogey+ Board',pars:'Pars Board',modelbuilder:'BoB/Bogey+ Model Builder',history:'Tournament History',historytables:'Tournament History Tables',live:'Live Tournament',weather:'Historical Weather',setup:'Player Scoring Input',imports:'Sportsbook Odds Import',cloud:'Cloud & Backup'};
+ const labels={live:'Live Tournament',bestbets:'Best Bets',board:'Round Score Board',bob:'BoB Board',bogey:'Bogey+ Board',pars:'Pars Board',modelbuilder:'BoB/Bogey+ Model Builder',history:'Tournament History',historytables:'Tournament History Tables',weather:'Historical Weather',setup:'Player Scoring Input',imports:'Sportsbook Odds Import',cloud:'Cloud & Backup'};
  for(const key of Object.keys(labels)){
   const btn=document.createElement('button');btn.type='button';btn.className='gvm-tab';btn.textContent=labels[key];btn.id='gvm-tab-'+key;btn.setAttribute('role','tab');btn.setAttribute('aria-controls','gvm-panel-'+key);
   const panel=document.createElement('section');panel.id='gvm-panel-'+key;panel.className='gvm-tab-panel';panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',btn.id);

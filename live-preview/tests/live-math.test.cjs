@@ -16,3 +16,12 @@ const inconsistent=structuredClone(liveFeed);inconsistent.courses[0].rounds[0].h
 console.log("19 live feed and snapshot assertions passed");
 
 const snapshots=[{at:"2026-11-28T10:00:00Z",delta:1},{at:"2026-11-28T10:05:00Z",delta:1},{at:"2026-11-28T10:10:00Z",delta:2},{at:"2026-11-28T10:15:00Z",delta:1}];assert.equal(M.compactSnapshots(snapshots).length,3);assert.equal(M.courseDisplayName("pga","The RSM Classic","776"),"Sea Island — Seaside");assert.equal(M.courseDisplayName("pga","The RSM Classic","889"),"Sea Island — Plantation");assert.equal(M.courseDisplayName("pga","Other","776"),"Course 776");assert.equal(M.courseDisplayName("pga","Other","5",[{course_id:"5",course_name:"Verified GC",tour:"pga"}]),"Verified GC");assert.equal(M.courseDisplayName("euro","Australian PGA","lakes gc"),"The Lakes GC");console.log("6 course and deduplication assertions passed");
+
+assert.equal(M.displayPlayerName("Von Dellingshausen, Nicolai"),"Nicolai Von Dellingshausen");
+assert.equal(M.displayPlayerName("Lee, Min Woo"),"Min Woo Lee");
+assert.equal(M.displayPlayerName("Scott, Adam"),"Adam Scott");
+assert.equal(M.displayPlayerName("Adam Scott"),"Adam Scott");
+assert.equal(M.displayPlayerName("  Noren, Alex  "),"Alex Noren");
+assert.equal(M.displayPlayerName("Smith, John, Jr."),"Smith, John, Jr.");
+assert.equal(M.parseLeaderboard({data:[{player_name:"Scott, Adam",win:.25} ]})[0].name,"Scott, Adam");
+console.log("7 display-name assertions passed");

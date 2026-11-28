@@ -52,6 +52,7 @@ function metrics(rows,first=1,last=18){
  return {coverage:holes.size,expectedHoles:last-first+1,delta:total("delta"),bob:rate("bob"),pars:rate("pars"),bogey:rate("bogey"),observations:complete&&selected.every(x=>x.n!==null)?selected.reduce((a,x)=>a+x.n,0):null};
 }
 function history(rows,course,round){const a=rows.filter(r=>String(r.L??"").trim().toLowerCase()===course.trim().toLowerCase()&&Number(r.K)===round);const avg=k=>{const values=a.map(x=>number(x[k])).filter(x=>x!==null);return values.length?values.reduce((a,b)=>a+b,0)/values.length:null;};return {n:a.length,delta:avg("R"),bob:avg("AK"),pars:avg("AL"),bogey:avg("AO")};}
+function displayPlayerName(name){const raw=String(name??"").trim(),parts=raw.split(",").map(s=>s.trim());return parts.length===2&&parts.every(Boolean)?parts[1]+" "+parts[0]:raw;}
 function parseLeaderboard(payload){const a=Array.isArray(payload)?payload:payload?.data??payload?.players??payload?.predictions;return Array.isArray(a)?a.filter(p=>p&&typeof p.player_name==="string").map(p=>({name:p.player_name,pos:p.current_pos??p.pos??p.position??null,score:p.current_score??p.score??null,today:p.today??null,thru:p.thru??null,rounds:[p.R1??null,p.R2??null,p.R3??null,p.R4??null],win:p.win??null,top5:p.top_5??null,top10:p.top_10??null,top20:p.top_20??null,cut:p.make_cut??p.mc??null})):[];}
 // DataGolf in-play percent format returns unmarked probability fractions (0..1).
 // An explicit % suffix is already in percentage points; never guess units from individual values.
@@ -90,5 +91,5 @@ function courseDisplayName(tour,event,id,library=[],feedCourses=[]){
  return key==="lakes gc"?"The Lakes GC":key;
 }
 
-const api={compactSnapshots,courseDisplayName,retrievalTimestamp,snapshotKey,collectSnapshots,parseHoleFeed,mergeWaves,metrics,history,parseLeaderboard,percentValue,formatFinishPercent,holeChartSeries};if(typeof module!=="undefined")module.exports=api;else root.GolfLiveMath=api;
+const api={displayPlayerName,compactSnapshots,courseDisplayName,retrievalTimestamp,snapshotKey,collectSnapshots,parseHoleFeed,mergeWaves,metrics,history,parseLeaderboard,percentValue,formatFinishPercent,holeChartSeries};if(typeof module!=="undefined")module.exports=api;else root.GolfLiveMath=api;
 })(globalThis);

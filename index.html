@@ -165,7 +165,33 @@ const workspaceKey=(key,id=WORKSPACE_ID)=>id?key+':'+id:WORKSPACE_PILOT?'pilot:'
 const workspaceLabel=x=>x?(x.tour==='pga'?'PGA Tour':'DP World Tour')+' · '+x.event_name+' '+x.event_year:'Existing board (unassigned)';
 function workspaceId(tour,year,id,name){const slug=String(id||name).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,120);if(!['pga','euro'].includes(tour)||!Number.isInteger(year)||year<2000||year>2100||!slug)throw Error('Invalid tournament identifier');return tour+':'+year+':'+slug;}
 function workspaceLast(){try{let raw=localStorage.getItem(WORKSPACE_LAST_KEY);if(raw===null&&!WORKSPACE_PILOT){raw=localStorage.getItem('pilot:'+WORKSPACE_LAST_KEY);if(raw!==null)localStorage.setItem(WORKSPACE_LAST_KEY,raw);}return JSON.parse(raw??'{}')||{};}catch{return {};}}
-async function workspaceSwitch(meta){if(meta&&!workspaceValid(meta))throw Error('Invalid workspace');if(cloudBusy||cloudCheckRunning){alert('Cloud sync is in progress. Switch after the current save completes.');return;}if(cloudEnabled&&cloudReady()){const base=cloudBaseline();if(base&&!cloudSame(JSON.parse(base.payload),JSON.parse(cloudPayload()))){clearTimeout(cloudTimer);cloudPending=false;await cloudPush(false);if(cloudPending||!cloudEnabled){if(!confirm('The current workspace has unsynced changes. They remain saved on this device. Switch anyway?'))return;}}}if(meta){const last=workspaceLast();last[meta.tour]=meta.workspace_id;localStorage.setItem(WORKSPACE_LAST_KEY,JSON.stringify(last));}const value=JSON.stringify(meta||null);sessionStorage.setItem(WORKSPACE_META_KEY,value);localStorage.setItem(WORKSPACE_META_KEY,value);location.reload();}
+// Selection is separate from tournament data and is shared only on the production board.
+const sharedWorkspaceEnabled=()=>!WORKSPACE_PILOT&&!location.hostname.endsWith('.chatgpt.site')&&!location.pathname.includes('/datagolf-preview/');
+function sharedWorkspaceTarget(pref,registry){if(!pref)return {known:false,meta:null};if(pref.workspace_id===null)return {known:true,meta:null};const meta=registry.find(r=>r.workspace_id===pref.workspace_id);return {known:!!meta,meta:meta||null};}
+function sharedRound(snapshot,fallback){const round=snapshot?.rounds?.workspaceRound;return ['1','2','3','4'].includes(round)?round:fallback;}
+async function workspaceSwitch(meta,{follow=false}={}){
+ if(meta&&!workspaceValid(meta))throw Error('Invalid workspace');
+ if(cloudBusy||cloudCheckRunning){if(!follow)alert('Cloud sync is in progress. Switch after the current save completes.');return false;}
+ if(cloudEnabled&&cloudReady()){
+  const base=cloudBaseline();
+  if(base&&!cloudSame(JSON.parse(base.payload),JSON.parse(cloudPayload()))){
+   if(follow){cloudSchedule();return false;}
+   clearTimeout(cloudTimer);cloudPending=false;await cloudPush(false);
+   if(cloudPending||!cloudEnabled){if(!confirm('The current workspace has unsynced changes. They remain saved on this device. Switch anyway?'))return false;}
+  }
+ }
+ if(follow&&cloudPending)return false;
+ if(!follow&&sharedWorkspaceEnabled()){
+  const client=window.golfPagesAuth?.client;if(!client)throw Error('Sign in before changing the shared tournament selection.');
+  const {data:u,error:ue}=await client.auth.getUser();if(ue||!u?.user)throw Error('Sign in before changing the shared tournament selection.');
+  const {error}=await client.from('golf_active_workspace').upsert({user_id:u.user.id,workspace_id:meta?.workspace_id??null,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  if(error)throw Error('Shared tournament selection could not be saved: '+error.message);
+ }
+ if((meta?.workspace_id||'')===WORKSPACE_ID)return true;
+ if(meta){const last=workspaceLast();last[meta.tour]=meta.workspace_id;localStorage.setItem(WORKSPACE_LAST_KEY,JSON.stringify(last));}
+ const value=JSON.stringify(meta||null);sessionStorage.setItem(WORKSPACE_META_KEY,value);localStorage.setItem(WORKSPACE_META_KEY,value);location.reload();return true;
+}
+
 
 const KEY=workspaceKey('gvm-v3-rounds');const LEGACY_KEY=workspaceKey('gvm-v2-rounds');const SD_KEY=workspaceKey('gvm-v3-tournament-sd');
 const $=id=>document.getElementById(id);
@@ -501,7 +527,8 @@ function cloudApplySnapshot(snapshot){
  state=structuredClone(snapshot.rounds||{});sdState=structuredClone(snapshot.stdev||{});
  localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(SD_KEY,JSON.stringify(sdState));localStorage.setItem(ALIAS_KEY,JSON.stringify({...aliases,...snapshot.aliases}));
  Object.assign(aliases,snapshot.aliases);
- const selected=current;updateControls();current=selected;$('round').value=selected;updateSdStatus();updateQuality();render();window.dispatchEvent(new Event('gvm-workspace-synced'));
+ if(WORKSPACE){current=sharedRound(snapshot,current);localStorage.setItem(workspaceKey('gvm-selected-round'),current);}
+ updateControls();updateSdStatus();updateQuality();render();window.dispatchEvent(new Event('gvm-workspace-synced'));
 }
 function cloudStamp(){return `Cloud saved: ${cloudLastSaved?new Date(cloudLastSaved).toLocaleString():'not yet'} · Received: ${cloudLastReceived?new Date(cloudLastReceived).toLocaleString():'not yet'}`;}
 function cloudSyncStatus(message){cloudMsg(message+' · '+cloudStamp());}
@@ -654,7 +681,7 @@ async function cloudPull(){
   localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(SD_KEY,JSON.stringify(sdState));
   localStorage.setItem(ALIAS_KEY,JSON.stringify(remoteAliases));
   for(const k of Object.keys(aliases))delete aliases[k];Object.assign(aliases,remoteAliases);
-  current='1';$('round').value='1';updateControls();updateSdStatus();updateQuality();
+  current=WORKSPACE?sharedRound({rounds:remote.rounds},current):current;localStorage.setItem(workspaceKey('gvm-selected-round'),current);$('round').value=current;updateControls();updateSdStatus();updateQuality();
   cloudMarkSynced(found.data.updated_at,cloudRemoteSnapshot(found));cloudLastReceived=found.data.updated_at;cloudEnabled=true;cloudPauseUI();cloudStartPolling();cloudSyncStatus('Cloud data loaded. Automatic sync active.');
  }catch(e){cloudMsg('Cloud load failed: '+e.message+'. Local data was not intentionally replaced.');}
  finally{cloudBusy=false;}
@@ -667,7 +694,7 @@ $('cloudPause').onclick=()=>{if(cloudEnabled){cloudEnabled=false;clearTimeout(cl
 cloudButtons();cloudPauseUI();
 $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);clearInterval(cloudPollTimer);if(cloudClient)await cloudClient.auth.signOut();cloudUser=null;cloudButtons();cloudMsg('Signed out. Browser data remains available.');};
 (function(){const onWake=()=>{if(cloudEnabled&&cloudReady())cloudCheckUpdates();};window.addEventListener('online',onWake);window.addEventListener('focus',onWake);document.addEventListener('visibilitychange',()=>{if(!document.hidden)onWake();});})();
-(function(){const c=cloudConfig();if(c.url&&c.key){$('cloudUrl').value=c.url;$('cloudKey').value=c.key;$('cloudEmail').value=c.email||'';if(!WORKSPACE&&!WORKSPACE_PILOT)cloudConfigure();}})();
+(function(){const c=cloudConfig();if(c.url&&c.key){$('cloudUrl').value=c.url;$('cloudKey').value=c.key;$('cloudEmail').value=c.email||'';if(!WORKSPACE&&!WORKSPACE_PILOT&&!sharedWorkspaceEnabled())cloudConfigure();}})();
 
 </script><script>
 /* V7.4 presentation-only navigation. Move original DOM nodes (never clone),
@@ -1400,7 +1427,29 @@ function modelLocalCourse(rows,par,courses,from,to){
  const metaFields='workspace_id,tour,event_year,event_name,course_name,event_id,start_date';
  function onlyMeta(r){return Object.fromEntries(metaFields.split(',').map(k=>[k,r[k]??(k==='start_date'?null:'')]));}
  function paint(){const select=$w('wsList'),prev=select.value;select.replaceChildren(new Option('Select saved tournament',''));for(const row of rows)select.add(new Option(workspaceLabel(row),row.workspace_id));select.value=rows.some(r=>r.workspace_id===prev)?prev:WORKSPACE_ID;for(const t of ['pga','euro']){const b=$w(t==='pga'?'wsPga':'wsEuro');b.classList.toggle('primary',WORKSPACE_TOUR===t);}}
- async function loadRegistry(){if(preview){status('Isolated preview; no production tournament writes.');return;}client=window.golfPagesAuth?.client;if(!client)throw Error('Sign in first');const u=await client.auth.getUser();if(u.error||!u.data.user)throw Error('Sign in first');user=u.data.user;const {data,error}=await client.from('golf_tournament_boards').select(metaFields).eq('user_id',user.id).order('event_year',{ascending:false}).order('start_date',{ascending:false});if(error)throw error;rows=(data||[]).filter(workspaceValid);window.gvmWorkspaceRegistry=rows;paint();window.dispatchEvent(new Event('gvm-workspace-registry'));status(rows.length+' saved tournament workspaces · original board preserved.');if(WORKSPACE){cloudClient=client;cloudUser=user;cloudButtons();await cloudRestore();}}
+ let selectionChecking=false;
+ async function readRegistry(){const {data,error}=await client.from('golf_tournament_boards').select(metaFields).eq('user_id',user.id).order('event_year',{ascending:false}).order('start_date',{ascending:false});if(error)throw error;rows=(data||[]).filter(workspaceValid);window.gvmWorkspaceRegistry=rows;paint();window.dispatchEvent(new Event('gvm-workspace-registry'));}
+ async function followWorkspace(){
+  if(!sharedWorkspaceEnabled()||!client||!user||selectionChecking||working)return false;
+  selectionChecking=true;
+  try{
+   const {data:pref,error}=await client.from('golf_active_workspace').select('workspace_id').eq('user_id',user.id).maybeSingle();if(error)throw error;
+   let target=sharedWorkspaceTarget(pref,rows);
+   if(pref&&!target.known){await readRegistry();target=sharedWorkspaceTarget(pref,rows);}
+   if(!target.known||(target.meta?.workspace_id||'')===WORKSPACE_ID)return false;
+   // Never reload while local edits are in flight. A later check follows the remote selection.
+   const changed=await workspaceSwitch(target.meta?onlyMeta(target.meta):null,{follow:true});
+   if(!changed)status('Shared tournament switch pending until local edits are saved.');
+   return changed;
+  }catch(e){status('Shared tournament check failed: '+(e.message||String(e)));return false;}
+  finally{selectionChecking=false;}
+ }
+ async function loadRegistry(){if(preview){status('Isolated preview; no production tournament writes.');return;}client=window.golfPagesAuth?.client;if(!client)throw Error('Sign in first');const u=await client.auth.getUser();if(u.error||!u.data.user)throw Error('Sign in first');user=u.data.user;await readRegistry();status(rows.length+' saved tournament workspaces · original board preserved.');
+  if(WORKSPACE||sharedWorkspaceEnabled()){cloudClient=client;cloudUser=user;cloudButtons();await cloudRestore();}
+  await followWorkspace();
+ }
+ const checkSharedSelection=()=>{if(!document.hidden)followWorkspace();};
+ if(sharedWorkspaceEnabled()){setInterval(checkSharedSelection,15000);window.addEventListener('focus',checkSharedSelection);window.addEventListener('online',checkSharedSelection);document.addEventListener('visibilitychange',checkSharedSelection);}
  async function find(){if(working||preview)return;working=true;try{if(!client)await loadRegistry();const tour=$w('wsTour').value;status('Checking DataGolf '+tour+' field…');const {data,error}=await client.functions.invoke('golf-model-field',{body:{tour,refresh:true}});if(error)throw error;const field=data?.field;if(!field||!field.event)throw Error('No published field found. Enter tournament name and year manually.');if(!field.start_date)throw Error('Field date is unverified. Enter tournament details manually.');const start=Date.parse(field.start_date),now=Date.now();if(!Number.isFinite(start)||start<now-5*86400000||start>now+8*86400000)throw Error('Published field is not this week. Use a saved event or enter a new tournament.');found={tour,field};$w('wsName').value=field.event;$w('wsYear').value=field.start_date.slice(0,4);$w('wsCourse').value=field.course||'';status(field.event+' · '+field.players.length+' published players. Review details and create workspace.');}catch(e){status(e.message||String(e));}finally{working=false;}}
  async function create(){if(working||preview)return;working=true;try{if(!client)await loadRegistry();const tour=$w('wsTour').value,year=Number($w('wsYear').value),name=$w('wsName').value.trim(),course=$w('wsCourse').value.trim();if(!name)throw Error('Enter tournament name.');const f=found?.tour===tour&&found.field.event===name&&Number(found.field.start_date.slice(0,4))===year?found.field:null;const meta={workspace_id:workspaceId(tour,year,f?.event_id,name),tour,event_year:year,event_name:name,course_name:course,event_id:f?.event_id||'',start_date:f?.start_date||null};const existing=rows.find(r=>r.workspace_id===meta.workspace_id||r.tour===tour&&r.event_year===year&&clean(r.event_name)===clean(name));if(existing){await workspaceSwitch(onlyMeta(existing));return;}
  const copy=!WORKSPACE&&$w('wsCopy').checked;let data={rounds:{},stdev:{},aliases:JSON.parse(localStorage.getItem(ALIAS_KEY)||'{}')},history=null;

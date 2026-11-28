@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const html=fs.readFileSync(__dirname+'/index.html','utf8');
+const start=html.indexOf('function sharedWorkspaceTarget('),end=html.indexOf('async function workspaceSwitch(',start);
+const ctx=vm.createContext({});vm.runInContext(html.slice(start,end)+'\nthis.api={sharedWorkspaceTarget,sharedRound};',ctx);
+const {sharedWorkspaceTarget:target,sharedRound:round}=ctx.api;
+const rows=[{workspace_id:'euro:2026:2027100'},{workspace_id:'pga:2026:test'}];
+assert.equal(target({workspace_id:'euro:2026:2027100'},rows).meta.workspace_id,rows[0].workspace_id);
+assert.equal(target({workspace_id:null},rows).known,true);assert.equal(target({workspace_id:null},rows).meta,null);
+assert.equal(target({workspace_id:'missing'},rows).known,false);assert.equal(target(null,rows).known,false);
+assert.equal(round({rounds:{workspaceRound:'4'}},'1'),'4');assert.equal(round({rounds:{workspaceRound:'5'}},'2'),'2');assert.equal(round({},'3'),'3');
+assert.match(html,/if\(follow\)\{cloudSchedule\(\);return false;\}/);
+assert.match(html,/if\(!follow&&sharedWorkspaceEnabled\(\)\)/);
+assert.match(html,/await workspaceSwitch\(target.meta\?onlyMeta\(target.meta\):null,\{follow:true\}\)/);
+assert.match(html,/current=sharedRound\(snapshot,current\)/);
+console.log('12 shared workspace and round sync assertions passed');

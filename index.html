@@ -700,7 +700,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  historyTablesPanel.innerHTML='<div class="panelhead"><h2>Tournament History Tables</h2></div><p class="note">Historical scoring and cached weather side by side. No additional weather API calls.</p><iframe title="Tournament History Tables" src="history-tables.html?v=color-scale-20261125" style="width:100%;min-height:1700px;border:0;border-radius:12px;background:#08111e" loading="lazy"></iframe>';
  panels.historytables.appendChild(historyTablesPanel);if(WORKSPACE_PILOT&&!WORKSPACE)historyTablesPanel.querySelector('iframe').src='history-tables.html?pilot=1';if(WORKSPACE)historyTablesPanel.querySelector('iframe').src='history-tables.html?v=multi-tour-1&workspace='+encodeURIComponent(WORKSPACE_ID);
  const livePanel=document.createElement("div");livePanel.className="panel";
- livePanel.innerHTML='<div class="panelhead"><h2>Live Tournament</h2><a href="live-tournament/" target="_blank" rel="noopener">Open full page</a></div><iframe title="Live Tournament Model" data-src="live-tournament/" style="display:block;width:100%;height:620px;border:0;border-radius:12px;background:#08111e"></iframe>';
+ livePanel.innerHTML='<div class="panelhead"><h2>Live Tournament</h2><a href="live-tournament/" target="_blank" rel="noopener">Open full page</a></div><iframe title="Live Tournament Model" data-src="live-tournament/" scrolling="no" style="display:block;width:100%;height:620px;border:0;border-radius:12px;background:#08111e;overflow:hidden"></iframe>';
  panels.live.appendChild(livePanel);const liveFrame=livePanel.querySelector("iframe");
  // Same-origin child stays isolated from prop-board state, but follows its content height.
  let liveResizeObserver=null,liveAuthObserver=null;
@@ -709,7 +709,9 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
   try{
    const doc=liveFrame.contentDocument,main=doc?.querySelector('main.wrap');if(!main)return;
    const ready=doc.body.classList.contains('golf-auth-ready');
-   const height=ready?Math.max(1,Math.ceil(main.getBoundingClientRect().height)+2):620;
+   const rect=main.getBoundingClientRect(),bottomMargin=parseFloat(doc.defaultView.getComputedStyle(main).marginBottom)||0;
+   // Include overflow and trailing margins, not the iframe viewport height (which prevents shrinking).
+   const height=ready?Math.max(1,Math.ceil(Math.max(rect.bottom,rect.top+main.scrollHeight)+bottomMargin)+12):620;
    if(liveFrame.style.height!==height+'px')liveFrame.style.height=height+'px';
   }catch(e){/* Standalone link remains available if the child cannot be measured. */}
  }
@@ -718,9 +720,10 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
   try{
    const doc=liveFrame.contentDocument,main=doc?.querySelector('main.wrap');if(!main)return;
    doc.documentElement.classList.add('golf-live-embedded');
+   doc.documentElement.style.overflowY='hidden';doc.body.style.overflowY='hidden';
    if(typeof ResizeObserver==='function'){liveResizeObserver=new ResizeObserver(fitLiveFrame);liveResizeObserver.observe(main);}
    if(typeof MutationObserver==='function'){liveAuthObserver=new MutationObserver(fitLiveFrame);liveAuthObserver.observe(doc.body,{attributes:true,attributeFilter:['class']});}
-   fitLiveFrame();
+   fitLiveFrame();requestAnimationFrame(fitLiveFrame);doc.fonts?.ready.then(fitLiveFrame);
   }catch(e){}
  });
  window.addEventListener('resize',fitLiveFrame);

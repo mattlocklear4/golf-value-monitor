@@ -140,7 +140,7 @@ body.gvm-modal-open{overflow:hidden}
 <div class="panel" id="cloudPanel"><h2>Supabase Cloud Sync <span class="tag">V7.4</span></h2><p class="note">Your existing browser data stays untouched until you choose to upload or download it. Sign in by email, then make a one-time choice. After the first successful transfer, edits sync automatically while signed in.</p><div class="toolbar"><label>Supabase project URL<input id="cloudUrl" style="width:340px;max-width:90vw" placeholder="https://your-project.supabase.co"/></label><label>Supabase publishable key<input id="cloudKey" type="password" style="width:300px;max-width:90vw" placeholder="sb_publishable_..." autocomplete="off"/></label><button id="cloudConfigure">Save connection</button></div><div class="toolbar" style="margin-top:12px"><label>Sign-in email<input id="cloudEmail" type="email" placeholder="Your email address" autocomplete="email"/></label><button id="cloudLogin" class="primary">Email me a sign-in link</button><button id="cloudLogout">Sign out</button></div><div id="cloudStatus" class="status" aria-live="polite">Not connected. Your board is saved in this browser.</div><div class="toolbar" style="margin-top:12px"><button id="cloudUpload" class="primary">Upload this browser's data to cloud</button><button id="cloudDownload">Load cloud data into this browser</button><button id="cloudPause">Pause automatic sync</button></div><p class="note">First upload creates your cloud record only if none exists. If cloud data already exists, uploading requires an explicit overwrite confirmation. Downloading also asks before replacing local data. Do not use a Supabase secret/service-role key.</p></div>
 <div class="summary"><div class="stat"><small>Players in selected CSV</small><strong id="nPlayers">—</strong></div><div class="stat"><small>DataGolf field fantasy average</small><strong id="dgAvg">—</strong></div><div class="stat"><small>Players with any odds</small><strong id="nOdds">—</strong></div><div class="stat"><small>Top expected ROI</small><strong id="bestROI">—</strong></div></div>
 <div class="panel" id="qualityPanel"><h2>Player matching &amp; data quality</h2><p class="note">Review player coverage and unmatched sportsbook names. Save an alias once to reuse it on future imports in this browser. Existing odds and projections are preserved.</p><div class="summary"><div class="stat"><small>Fixed scoring StDev</small><strong id="qualitySd">—</strong></div><div class="stat"><small>Players using fixed StDev</small><strong id="qualityDefault">—</strong></div><div class="stat"><small>Unmatched odds names</small><strong id="qualityOdds">—</strong></div><div class="stat"><small>Players with odds</small><strong id="qualityPriced">—</strong></div></div><details style="margin-top:12px"><summary>Unmatched sportsbook names</summary><p class="note" id="unmatchedOddsList">—</p></details><div class="toolbar" style="margin-top:14px"><label>Unmatched / alternate player name<input id="aliasFrom" placeholder="e.g. Benjamin James"/></label><label>Match to DataGolf player<select id="aliasTo"><option value="">Select player</option></select></label><button id="saveAlias">Save player alias</button></div><p class="note" id="aliasMsg"></p><div class="toolbar"><label>Board minimum positive ROI to highlight (%)<input type="number" id="boardMinRoi" min="0" step="0.5" value="0" style="width:100px"/></label></div><p class="note">All players remain in DataGolf order. Below-threshold ROI cells remain visible without green highlighting.</p></div>
-<div class="panel"><h2>Round Score sportsbook odds import</h2><p class="note">Select a sportsbook, then paste Gemini's four-column TSV (Player Name, Line, Over Odds, Under Odds). A new import replaces <strong>only that book's current-round board</strong>; when no scoring CSV is loaded, valid lines are saved by player name and await projections. Once a field is loaded, unmatched names and invalid rows are reported. Other books and rounds remain intact.</p>
+<div class="panel"><h2>Round Score sportsbook odds import</h2><p class="note">Select a sportsbook, then paste Gemini's four-column TSV (Player Name, Line, Over Odds, Under Odds). A new import replaces <strong>only that book's current-round board</strong>; when no scoring CSV is loaded, valid lines are saved by player name and await projections. Valid names outside the loaded field are saved as pending and shown separately until matched; invalid rows are reported. Other books and rounds remain intact.</p>
 <div class="toolbar" style="margin-bottom:10px"><label>Sportsbook<select id="importBook"><option>DraftKings</option><option>FanDuel</option><option>Caesars</option><option>Fanatics</option></select></label><button id="clipboard">Paste from clipboard</button><span class="help" id="bookStatus"></span></div>
 <textarea id="paste" placeholder="Corey Conners	68.5	-146	+108"></textarea><div class="toolbar"><button class="primary" id="import">Import selected book's TSV</button><button id="clear">Clear selected book's odds</button><span class="help" id="importMsg"></span></div></div>
 <div class="panel"><div class="panelhead"><h2>Round Score Board</h2><span class="help" id="count"></span></div><div class="toolbar" style="margin-bottom:12px"><select id="screen" hidden aria-label="Screen"><option value="board" selected>Full Round Score Board</option></select><label>Find player<input id="search" placeholder="Search player…" type="search"/></label><div class="filter-wrap" id="offersFilters"><label class="offer-filter">Sportsbook<select id="bookFilter"><option value="all">All sportsbooks</option><option>DraftKings</option><option>FanDuel</option><option>Caesars</option><option>Fanatics</option></select></label><label class="offer-filter">Side<select id="side"><option value="all">Both sides</option><option value="over">Over only</option><option value="under">Under only</option></select></label><label class="offer-filter">Minimum ROI %<input id="minRoi" step="1" style="width:80px" type="number" value="-100"/></label><label class="offer-filter">Show<select id="view"><option value="priced">Priced offers</option><option value="edges">Positive ROI only</option><option value="all">Include unpriced players</option></select></label></div><button id="export" hidden aria-hidden="true" tabindex="-1">Export CSV</button></div>
@@ -218,39 +218,40 @@ function parseTeeTime(raw){
  return {label:h+':'+String(min).padStart(2,'0')+' '+ap,minutes:(h%12+(ap==='PM'?12:0))*60+min};
 }
 function playerKey(name){const k=clean(name);return aliases[k]||k;}
+function oddsPlayerKey(name){const raw=String(name??'').trim(),parts=raw.split(',');return playerKey(parts.length===2&&parts.every(x=>x.trim())?parts[1].trim()+' '+parts[0].trim():raw);}
 function bookRecord(d,book,p){return propBookRecord(d.books,book,p);}
-function propBookRecord(books,book,p){const obj=books?.[book]||{};if(Object.hasOwn(obj,p.name))return obj[p.name];const key=playerKey(p.name),match=Object.keys(obj).find(k=>playerKey(k)===key);return match===undefined?null:obj[match];}
+function propBookRecord(books,book,p){const obj=books?.[book]||{};if(Object.hasOwn(obj,p.name))return obj[p.name];const key=oddsPlayerKey(p.name),match=Object.keys(obj).find(k=>oddsPlayerKey(k)===key);return match===undefined?null:obj[match];}
 // Raw sportsbook names are stored independently of the DataGolf field.
 function roundScorePlayers(d){return propBoardPlayers(d,d.books);}
 function propBoardPlayers(d,books){
  const list=[...(d.players||[])];if(list.length)return list;const known=new Set();
  for(const book of BOOKS)for(const name of Object.keys(books?.[book]||{})){
-  const key=playerKey(name);if(!key||known.has(key))continue;known.add(key);list.push({name,oddsOnly:true});
+  const key=oddsPlayerKey(name);if(!key||known.has(key))continue;known.add(key);list.push({name,oddsOnly:true});
  }
  return list;
 }
 // Once a valid CSV is loaded, its roster is authoritative for this round only.
 function reconcileRoundOdds(board,round,players){
  if(!Array.isArray(players)||!players.length)return {removed:0,byProp:{}};
- const keys=new Set(players.map(p=>playerKey(p.name)).filter(Boolean));
+ const keys=new Set(players.map(p=>oddsPlayerKey(p.name)).filter(Boolean));
  const d=board[round],byProp={};let removed=0;
  for(const [label,books] of [['Round Score',d?.books],['BoB',board.bob?.odds?.[round]],['Bogey+',board.bob?.bogeyOdds?.[round]],['Pars',board.bob?.parsOdds?.[round]]]){
   let count=0;
   for(const book of BOOKS){const entries=books?.[book];if(!entries||typeof entries!=='object')continue;
-   for(const name of Object.keys(entries))if(!keys.has(playerKey(name))){delete entries[name];count++;}
+   for(const name of Object.keys(entries))if(!keys.has(oddsPlayerKey(name))){delete entries[name];count++;}
    if(label==='Round Score'&&!Object.keys(entries).length&&d.bookUpdated)delete d.bookUpdated[book];
   }
   byProp[label]=count;removed+=count;
  }
  // Legacy Round Score odds are migrated on reload; prevent stale legacy rows from returning.
- if(d?.odds&&typeof d.odds==='object')for(const name of Object.keys(d.odds))if(!keys.has(playerKey(name)))delete d.odds[name];
+ if(d?.odds&&typeof d.odds==='object')for(const name of Object.keys(d.odds))if(!keys.has(oddsPlayerKey(name)))delete d.odds[name];
  return {removed,byProp};
 }
-function countOutsideRoundField(board,round,players){if(!players?.length)return 0;const keys=new Set(players.map(p=>playerKey(p.name)));return [board[round]?.books,board.bob?.odds?.[round],board.bob?.bogeyOdds?.[round],board.bob?.parsOdds?.[round]].reduce((n,books)=>n+BOOKS.reduce((m,b)=>m+Object.keys(books?.[b]||{}).filter(name=>!keys.has(playerKey(name))).length,0),0);}
+function countOutsideRoundField(board,round,players){if(!players?.length)return 0;const keys=new Set(players.map(p=>oddsPlayerKey(p.name)));return [board[round]?.books,board.bob?.odds?.[round],board.bob?.bogeyOdds?.[round],board.bob?.parsOdds?.[round]].reduce((n,books)=>n+BOOKS.reduce((m,b)=>m+Object.keys(books?.[b]||{}).filter(name=>!keys.has(oddsPlayerKey(name))).length,0),0);}
 function parsePropOdds(text,players){
  const map=Object.create(null),fresh=Object.create(null),seen=new Set(),miss=[],bad=[];
  const preProjection=!players.length;
- for(const p of players){map[clean(p.name)]=p.name;map[playerKey(p.name)]=p.name;}
+ for(const p of players){map[clean(p.name)]=p.name;map[oddsPlayerKey(p.name)]=p.name;}
  for(const [alias,target] of Object.entries(aliases))if(map[target])map[alias]=map[target];
  let ok=0;
  for(const [i,line] of String(text).split(/\r?\n/).entries()){
@@ -259,20 +260,40 @@ function parsePropOdds(text,players){
   if(cells.length!==4){const m=raw.match(/^(.+?)\s+(-?\d+(?:\.\d+)?)\s+([+\-−]\d+)\s+([+\-−]\d+)\s*$/);if(m)cells=m.slice(1);}
   cells=cells.map(x=>x.trim());if(cells.length!==4){bad.push(i+1);continue;}
   if(/^player( name)?$/i.test(cells[0]))continue;
-  const nameRaw=cells[0],key=playerKey(nameRaw),l=Number(cells[1]),o=parseOdds(cells[2]),u=parseOdds(cells[3]);
-  if(!key||!Number.isFinite(l)||Math.abs(l%1)!==.5||o===null||u===null||seen.has(key)){bad.push(i+1);continue;}
+  const nameRaw=cells[0],key=oddsPlayerKey(nameRaw),l=Number(cells[1]),o=parseOdds(cells[2]),u=parseOdds(cells[3]);
+  if(!key||!cells[1]||!Number.isFinite(l)||Math.abs(l%1)!==.5||o===null||u===null||seen.has(key)){bad.push(i+1);continue;}
   let name=map[key]||map[clean(nameRaw)];
-  if(!name){if(!preProjection){miss.push(nameRaw);continue;}name=nameRaw;}
+  if(!name){if(!preProjection)miss.push(nameRaw);name=nameRaw;}
   if(['__proto__','constructor','prototype'].includes(name)){bad.push(i+1);continue;}
   seen.add(key);fresh[name]={line:String(l),over:String(o),under:String(u)};ok++;
  }
  return {fresh,ok,miss,bad,preProjection};
 }
-function propImportMessage(book,label,r){return (r.ok?book+': '+r.ok+' '+label+' odds imported for Round '+current+(r.preProjection?' · saved before projections; fair odds and ROI pending':' (board replaced)'):'No valid '+(r.preProjection?'':'matched ')+'rows; existing odds preserved.')+(r.miss.length?' · Unmatched: '+r.miss.slice(0,10).join(', '):'')+(r.bad.length?' · Invalid rows: '+r.bad.join(', '):'');}
+function propImportMessage(book,label,r){return (r.ok?book+': '+r.ok+' '+label+' odds imported for Round '+current+(r.preProjection?' · saved before projections; fair odds and ROI pending':r.miss.length?' · '+(r.ok-r.miss.length)+' matched · '+r.miss.length+' saved pending field match (selected book replaced)':' (board replaced)'):'No valid odds rows; existing odds preserved.')+(r.miss.length?' · Pending names: '+r.miss.slice(0,10).join(', '):'')+(r.bad.length?' · Invalid rows: '+r.bad.join(', '):'');}
 function importCountProp(prefix,label,store,renderProp){
  const status=$(prefix+'ImportMsg'),book=$(prefix+'Book').value;
- try{const r=parsePropOdds($(prefix+'Paste').value,roundData().players);if(r.ok){store()[book]=r.fresh;persist();renderProp();}status.textContent=propImportMessage(book,label,r);}
+ try{const r=parsePropOdds($(prefix+'Paste').value,roundData().players);if(r.ok){store()[book]=r.fresh;persist();renderProp();}unmatchedByRound[current]??={};unmatchedByRound[current][label+' / '+book]=r.miss;updateQuality();status.textContent=propImportMessage(book,label,r);}
  catch(e){status.textContent=label+' import error: '+(e.message||String(e));}
+}
+
+function pendingOdds(d,books){
+ if(!d.players?.length)return [];
+ const keys=new Set(d.players.map(p=>oddsPlayerKey(p.name)));
+ return BOOKS.flatMap(book=>Object.entries(books?.[book]||{}).filter(([name])=>!keys.has(oddsPlayerKey(name))).map(([name,rec])=>({name,book,...rec})));
+}
+function renderPendingOdds(body,d,books){
+ const wrap=body.closest('.tablewrap');if(!wrap)return;
+ const id=body.id+'Pending';let panel=document.getElementById(id);
+ if(!panel){panel=document.createElement('details');panel.id=id;panel.style.marginTop='12px';panel.open=true;wrap.after(panel);}
+ const pending=pendingOdds(d,books);panel.replaceChildren();panel.hidden=!pending.length;
+ if(!pending.length)return;
+ const summary=document.createElement('summary');summary.textContent=pending.length+' saved sportsbook lines awaiting a matching Round '+current+' scoring field';panel.append(summary);
+ const note=document.createElement('p');note.className='note';note.textContent='These lines are saved but not priced. Upload the correct scoring CSV or add a player alias to match them. The main board keeps the loaded CSV roster.';panel.append(note);
+ const scroll=document.createElement('div');scroll.className='tablewrap';scroll.style.maxHeight='320px';
+ const table=document.createElement('table'),thead=document.createElement('thead'),head=document.createElement('tr'),tbody=document.createElement('tbody');
+ for(const v of ['Player','Sportsbook','Line','Over','Under']){const th=document.createElement('th');th.textContent=v;head.append(th);}thead.append(head);
+ for(const row of pending){const tr=document.createElement('tr');for(const v of [row.name,row.book,row.line,moneyOdds(parseOdds(row.over)),moneyOdds(parseOdds(row.under))]){const td=document.createElement('td');td.textContent=v;tr.append(td);}tbody.append(tr);}
+ table.append(thead,tbody);scroll.append(table);panel.append(scroll);
 }
 function moneyOdds(n){return n===null?'—':(n>0?'+':'')+n;}
 function roundScoreUnder(mu,line){return cdf((line-mu)/ROUND_SCORE_SD);}
@@ -309,6 +330,7 @@ function bobRender(){const body=$('bobBody');if(!body)return;const d=roundData()
  $('bobSummary').textContent=activeModelSummary()+' · R'+current+' · '+matched+' / '+d.players.length+' players with coefficients · '+priced+' with BoB odds · Poisson pricing';$('bobRound').value=current;$('bobCount').textContent=players.length+' players · '+players.filter(p=>!Number.isFinite(bobMean(p))).length+' awaiting projections/model';
  for(const p of players){const tr=document.createElement('tr'),mu=bobMean(p);const add=(value,cls='',title='')=>{const td=document.createElement('td');td.textContent=value;td.className=cls;if(title)td.title=title;tr.appendChild(td);};add(p.name,'player frozen player-col',p.name);gvmMakePlayerClickable(tr.lastElementChild,p.name);add(parseTeeTime(p.teeTime).label,'num frozen tee-col');add(propProjectionLabel(p,mu),'num frozen proj-col',!bobModel(p)?'No saved coefficient for this player':!Number.isFinite(projection(p))?'Saved coefficients available; upload this round’s scoring CSV':'');for(const b of BOOKS){const rec=propBookRecord(bobOdds(),b,p),o=bobOffer(p,b);if(!o){const line=Number(rec?.line);if(rec&&Number.isFinite(line)&&Math.abs(line%1)===.5){add(line.toFixed(1),'num book-start line-cell');add(moneyOdds(parseOdds(rec.over)),'num');add('—','num');add('—','num');add(moneyOdds(parseOdds(rec.under)),'num');add('—','num');add('—','num');}else{add('No Line','no-line book-start');for(let i=0;i<6;i++)add('','blank');}continue;}add(o.line.toFixed(1),'num book-start line-cell');add(moneyOdds(o.oddsO),'num');add(fair(o.over),'num fair-odds');add(o.roiO===null?'—':(o.roiO>=0?'+':'')+pct(o.roiO),roiClass(o.roiO));add(moneyOdds(o.oddsU),'num');add(fair(o.under),'num fair-odds');add(o.roiU===null?'—':(o.roiU>=0?'+':'')+pct(o.roiU),roiClass(o.roiU));}body.appendChild(tr);}
  if(!players.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=31;td.className='empty';td.textContent='No matching players. Import odds or projections, or turn off Positive ROI only / clear the search.';tr.appendChild(td);body.appendChild(tr);}
+ renderPendingOdds(body,d,bobOdds());
 }
 // V8.1: Bogey+ uses the validated Poisson count pricing model.
 // V8.2: Pars derived from the existing BoB and Bogey+ projections.
@@ -322,6 +344,7 @@ function parsRender(){const body=$('parsBody');if(!body)return;const d=roundData
  $('parsSummary').textContent=activeModelSummary()+' · R'+current+' · '+matched+' / '+d.players.length+' players with Pars projections · '+priced+' with Pars odds · Binomial pricing (18 holes)';$('parsRound').value=current;$('parsCount').textContent=players.length+' players · '+players.filter(p=>!Number.isFinite(parsMean(p))).length+' awaiting projections/model';
  for(const p of players){const tr=document.createElement('tr'),mu=parsMean(p);const add=(value,cls='',title='')=>{const td=document.createElement('td');td.textContent=value;td.className=cls;if(title)td.title=title;tr.appendChild(td);};add(p.name,'player frozen player-col',p.name);gvmMakePlayerClickable(tr.lastElementChild,p.name);add(parseTeeTime(p.teeTime).label,'num frozen tee-col');add(propProjectionLabel(p,mu),'num frozen proj-col',!bobModel(p)?'No saved coefficient for this player':!Number.isFinite(projection(p))?'Saved coefficients available; upload this round’s scoring CSV':'');for(const b of BOOKS){const rec=propBookRecord(parsStore(),b,p),o=parsOffer(p,b);if(!o){const line=Number(rec?.line);if(rec&&Number.isFinite(line)&&Math.abs(line%1)===.5){add(line.toFixed(1),'num book-start line-cell');add(moneyOdds(parseOdds(rec.over)),'num');add('—','num');add('—','num');add(moneyOdds(parseOdds(rec.under)),'num');add('—','num');add('—','num');}else{add('No Line','no-line book-start');for(let i=0;i<6;i++)add('','blank');}continue;}add(o.line.toFixed(1),'num book-start line-cell');add(moneyOdds(o.oddsO),'num');add(fair(o.over),'num fair-odds');add(o.roiO===null?'—':(o.roiO>=0?'+':'')+pct(o.roiO),roiClass(o.roiO));add(moneyOdds(o.oddsU),'num');add(fair(o.under),'num fair-odds');add(o.roiU===null?'—':(o.roiU>=0?'+':'')+pct(o.roiU),roiClass(o.roiU));}body.appendChild(tr);}
  if(!players.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=31;td.className='empty';td.textContent='No matching players. Import odds or projections, or turn off Positive ROI only / clear the search.';tr.appendChild(td);body.appendChild(tr);}
+ renderPendingOdds(body,d,parsStore());
 }
 function bogeyStore(){const b=bobStore();b.bogeyOdds??={};b.bogeyOdds[current]??={};return b.bogeyOdds[current];}
 function bogeyMean(p){const m=bobModel(p),score=projection(p),par=Number(roundData().par);if(!m||!Number.isFinite(score)||!Number.isFinite(par))return NaN;const mean=Number(m.bogeyIntercept)+Number(m.bogeyCoefficient)*(score-par);return Number.isFinite(mean)?Math.max(0,mean):NaN;}
@@ -332,6 +355,7 @@ function bogeyRender(){const body=$('bogeyBody');if(!body)return;const d=roundDa
  $('bogeySummary').textContent=activeModelSummary()+' · R'+current+' · '+matched+' / '+d.players.length+' players with coefficients · '+priced+' with Bogey+ odds · Poisson pricing';$('bogeyRound').value=current;$('bogeyCount').textContent=players.length+' players · '+players.filter(p=>!Number.isFinite(bogeyMean(p))).length+' awaiting projections/model';
  for(const p of players){const tr=document.createElement('tr'),mu=bogeyMean(p);const add=(value,cls='',title='')=>{const td=document.createElement('td');td.textContent=value;td.className=cls;if(title)td.title=title;tr.appendChild(td);};add(p.name,'player frozen player-col',p.name);gvmMakePlayerClickable(tr.lastElementChild,p.name);add(parseTeeTime(p.teeTime).label,'num frozen tee-col');add(propProjectionLabel(p,mu),'num frozen proj-col',!bobModel(p)?'No saved coefficient for this player':!Number.isFinite(projection(p))?'Saved coefficients available; upload this round’s scoring CSV':'');for(const b of BOOKS){const rec=propBookRecord(bogeyStore(),b,p),o=bogeyOffer(p,b);if(!o){const line=Number(rec?.line);if(rec&&Number.isFinite(line)&&Math.abs(line%1)===.5){add(line.toFixed(1),'num book-start line-cell');add(moneyOdds(parseOdds(rec.over)),'num');add('—','num');add('—','num');add(moneyOdds(parseOdds(rec.under)),'num');add('—','num');add('—','num');}else{add('No Line','no-line book-start');for(let i=0;i<6;i++)add('','blank');}continue;}add(o.line.toFixed(1),'num book-start line-cell');add(moneyOdds(o.oddsO),'num');add(fair(o.over),'num fair-odds');add(o.roiO===null?'—':(o.roiO>=0?'+':'')+pct(o.roiO),roiClass(o.roiO));add(moneyOdds(o.oddsU),'num');add(fair(o.under),'num fair-odds');add(o.roiU===null?'—':(o.roiU>=0?'+':'')+pct(o.roiU),roiClass(o.roiU));}body.appendChild(tr);}
  if(!players.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=31;td.className='empty';td.textContent='No matching players. Import odds or projections, or turn off Positive ROI only / clear the search.';tr.appendChild(td);body.appendChild(tr);}
+ renderPendingOdds(body,d,bogeyStore());
 }
 function offers(p){let d=roundData(),mu=projection(p),sd=getSd(p).sd,out=[];if(!Number.isFinite(mu)||!Number.isFinite(sd)||sd<=0)return out;
  for(const book of BOOKS){let o=bookRecord(d,book,p);if(!o)continue;let line=number(o.line);if(!Number.isFinite(line)||Math.abs(line%1)!==.5)continue;let under=roundScoreUnder(mu,line);
@@ -379,6 +403,7 @@ function renderBoard(){
   body.appendChild(tr);
  }
  if(!filtered.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=31;td.className='empty';td.textContent='No players found. Import sportsbook lines or a DataGolf CSV, or turn off Positive ROI only / clear the search.';tr.appendChild(td);body.appendChild(tr);}
+ renderPendingOdds(body,d,d.books);
 }
 function roiClass(v){if(v===null)return 'num';if(v>0&&v<Number($('boardMinRoi')?.value||0)/100)return 'num roi-neg';return v>0.15?'num roi-high':v>0.05?'num roi-med':v>0?'num roi-low':'num roi-neg';}
 function switchScreen(){const board=$('screen').value==='board';$('boardWrap').hidden=!board;$('offersWrap').hidden=board;$('offersFilters').hidden=board;$('boardNote').hidden=!board;$('offersNote').hidden=board;}
@@ -701,7 +726,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  panels.pars.appendChild(parsPanel);
 
 
- const bobImport=document.createElement('div');bobImport.className='panel';bobImport.innerHTML=`<h2>BoB &amp; Bogey+ coefficient models</h2><p class="note">Generate and apply player coefficients in BoB/Bogey+ Model Builder. Your currently saved models remain active until replaced. Existing JSON backups can still be restored.</p><h3>BoB sportsbook odds import</h3><p class="note">Same four-column TSV as Round Score: Player Name, Line, Over Odds, Under Odds. Imports replace only the selected book's BoB odds for the current round. A scoring CSV is not required; fair odds and ROI remain pending until the model is available.</p><div class="toolbar"><label>Sportsbook<select id="bobBook">${BOOKS.map(b=>'<option>'+b+'</option>').join('')}</select></label></div><textarea id="bobPaste" rows="5" placeholder="Doug Ghim&#9;4.5&#9;-110&#9;-110"></textarea><div class="toolbar"><button class="primary" id="bobImport">Import BoB odds</button><button id="bobClear">Clear selected book's BoB odds</button></div><p class="status" id="bobImportMsg"></p>`;
+ const bobImport=document.createElement('div');bobImport.className='panel';bobImport.innerHTML=`<h2>BoB &amp; Bogey+ coefficient models</h2><p class="note">Generate and apply player coefficients in BoB/Bogey+ Model Builder. Your currently saved models remain active until replaced. Existing JSON backups can still be restored.</p><h3>BoB sportsbook odds import</h3><p class="note">Same four-column TSV as Round Score: Player Name, Line, Over Odds, Under Odds. Imports replace only the selected book's BoB odds for the current round. A scoring CSV is not required; unmatched valid lines are saved as pending, and fair odds and ROI remain pending until projections match.</p><div class="toolbar"><label>Sportsbook<select id="bobBook">${BOOKS.map(b=>'<option>'+b+'</option>').join('')}</select></label></div><textarea id="bobPaste" rows="5" placeholder="Doug Ghim&#9;4.5&#9;-110&#9;-110"></textarea><div class="toolbar"><button class="primary" id="bobImport">Import BoB odds</button><button id="bobClear">Clear selected book's BoB odds</button></div><p class="status" id="bobImportMsg"></p>`;
  panels.setup.appendChild(bobImport);
  // Keep coefficient upload in Setup; move only the BoB odds controls to the new import tab.
  const bobOddsPanel=document.createElement('div');bobOddsPanel.className='panel';

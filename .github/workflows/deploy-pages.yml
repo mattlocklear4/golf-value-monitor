@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Prepare static site
         run: |
+          node odds-import.test.cjs
           mkdir -p _site
           cp index.html weather.html history-tables.html golf-auth.js datagolf-history.js _site/
           touch _site/.nojekyll

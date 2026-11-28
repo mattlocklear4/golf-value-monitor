@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const html=fs.readFileSync(__dirname+'/index.html','utf8');
+const take=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);if(i<0||j<0)throw Error('Missing '+a);return html.slice(i,j);};
+const ctx=vm.createContext({});vm.runInContext("const aliases={'benjamin james':'ben james'};const BOOKS=['DraftKings','FanDuel','Caesars','Fanatics'];let current='4';"+take('const clean=','const aliases=')+take('function parseOdds(','function erf(')+take('function playerKey(','function moneyOdds(')+take('function csvParse(', "$('dgfile').onchange")+'\nthis.api={parsePropOdds,propBoardPlayers,propBookRecord,pendingOdds,reconcileRoundOdds,propImportMessage};',ctx);
+const M=ctx.api,tsv='Adam Scott\t4.5\t-110\t+110\nAlex Noren\t3.5\t-175\t+125';
+const stale=[{name:'Other Player',dg:70}];
+const before=M.parsePropOdds(tsv,[]);assert.equal(before.ok,2);assert.equal(before.preProjection,true);assert.equal(M.propBoardPlayers({players:[]},{DraftKings:before.fresh}).length,2);
+const pending=M.parsePropOdds(tsv,stale);assert.equal(pending.ok,2);assert.equal(pending.miss.length,2);assert.equal(M.pendingOdds({players:stale},{DraftKings:pending.fresh}).length,2);assert.equal(M.propBoardPlayers({players:stale},{DraftKings:pending.fresh}).length,1);assert.match(M.propImportMessage('DraftKings','BoB',pending),/2 saved pending/);
+const partial=M.parsePropOdds(tsv,[{name:'Scott, Adam'}]);assert.equal(partial.ok,2);assert.equal(partial.miss.length,1);assert.equal(partial.fresh['Scott, Adam'].line,'4.5');assert.equal(M.propBookRecord({DraftKings:before.fresh},'DraftKings',{name:'Scott, Adam'}).line,'4.5');
+assert.equal(M.parsePropOdds('Adam Scott 4.5 -110 +110',stale).ok,1);assert.equal(M.parsePropOdds('Adam Scott\t4.5\t-10\t+110',stale).ok,0);assert.equal(M.parsePropOdds(tsv+'\nAdam Scott\t4.5\t-110\t+110',stale).ok,2);
+const fresh=[{name:'Scott, Adam'},{name:'Noren, Alex'}],old={Old:{line:'4.5',over:'-110',under:'110'}},book=()=>({DraftKings:{...pending.fresh,...old},FanDuel:{...pending.fresh}}),board={'4':{books:book()},'3':{books:book()},bob:{odds:{'4':book()},bogeyOdds:{'4':book()},parsOdds:{'4':book()}}};
+assert.equal(M.reconcileRoundOdds(board,'4',fresh).removed,4);for(const books of [board['4'].books,board.bob.odds['4'],board.bob.bogeyOdds['4'],board.bob.parsOdds['4']]){assert.equal(Object.keys(books.DraftKings).length,2);assert.equal(Object.keys(books.FanDuel).length,2);assert.equal(M.pendingOdds({players:fresh},books).length,0);}assert.equal(Object.keys(board['3'].books.DraftKings).length,3);
+console.log('Odds import regression tests passed for all four prop types');

@@ -126,7 +126,7 @@ body.gvm-modal-open{overflow:hidden}
  .gvm-bet-price-value{font-weight:750;font-size:16px}
  .gvm-bet-empty{color:#a8bfdc;text-align:center;padding:28px 12px}
 }
-</style><script src="datagolf-history.js"></script></head><body><div id="gvmHistoryModal" class="gvm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="gvmHistoryTitle"><div class="gvm-modal-box"><div class="gvm-modal-header"><div><h2 id="gvmHistoryTitle">Player History</h2><div class="help" id="gvmHistorySubtitle">Historical rounds from your synchronized tournament history</div></div><button type="button" id="gvmHistoryClose" aria-label="Close player history">✕ Close</button></div><div id="gvmHistoryStats" class="gvm-modal-stats"></div><div id="gvmHistoryEmpty" class="empty" hidden>No Prior Rounds</div><div class="tablewrap gvm-modal-table" id="gvmHistoryTableWrap"><table><thead><tr id="gvmHistoryHeaders"></tr></thead><tbody id="gvmHistoryRows"></tbody></table></div></div></div><div class="wrap">
+</style><script src="datagolf-history.js?v=winning-score1"></script></head><body><div id="gvmHistoryModal" class="gvm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="gvmHistoryTitle"><div class="gvm-modal-box"><div class="gvm-modal-header"><div><h2 id="gvmHistoryTitle">Player History</h2><div class="help" id="gvmHistorySubtitle">Historical rounds from your synchronized tournament history</div></div><button type="button" id="gvmHistoryClose" aria-label="Close player history">✕ Close</button></div><div id="gvmHistoryStats" class="gvm-modal-stats"></div><div id="gvmHistoryEmpty" class="empty" hidden>No Prior Rounds</div><div class="tablewrap gvm-modal-table" id="gvmHistoryTableWrap"><table><thead><tr id="gvmHistoryHeaders"></tr></thead><tbody id="gvmHistoryRows"></tbody></table></div></div></div><div class="wrap">
 <header><div><h1>⛳ Golf Player Prop Board</h1><div class="sub">DataGolf projections · spreadsheet-style four-book round-score board · fixed 2.85 StDev</div></div><span class="tag">Manual odds updates · no live feed</span></header>
 <div class="panel" style="margin-top:18px"><h2>Round &amp; scoring model</h2><div class="model-grid">
 <label>Tournament round<select id="round"><option value="1">Round 1</option><option value="2">Round 2</option><option value="3">Round 3</option><option value="4">Round 4</option></select></label>
@@ -759,7 +759,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  historyTablesPanel.innerHTML='<div class="panelhead"><h2>Tournament History Tables</h2></div><p class="note">Historical scoring and cached weather side by side. No additional weather API calls.</p><iframe title="Tournament History Tables" scrolling="no" style="display:block;width:100%;height:620px;border:0;border-radius:12px;background:#08111e;overflow:hidden"></iframe>';
  panels.historytables.appendChild(historyTablesPanel);
  const historyFrame=historyTablesPanel.querySelector('iframe');
- const historyURL='history-tables.html?v=20261128-library9'+(WORKSPACE?'&workspace='+encodeURIComponent(WORKSPACE_ID):WORKSPACE_PILOT?'&pilot=1':'');
+ const historyURL='history-tables.html?v=20261128-winning-score1'+(WORKSPACE?'&workspace='+encodeURIComponent(WORKSPACE_ID):WORKSPACE_PILOT?'&pilot=1':'');
  let historyResizeObserver=null,historyMutationObserver=null,historyFitQueued=false;
  function fitHistoryFrame(){
   if(panels.historytables.hidden||!historyFrame.clientWidth)return;

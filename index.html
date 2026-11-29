@@ -756,8 +756,36 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  });
  window.addEventListener('resize',scheduleWeatherFit);
  const historyTablesPanel=document.createElement('div');historyTablesPanel.className='panel';
- historyTablesPanel.innerHTML='<div class="panelhead"><h2>Tournament History Tables</h2></div><p class="note">Historical scoring and cached weather side by side. No additional weather API calls.</p><iframe title="Tournament History Tables" src="history-tables.html?v=color-scale-20261125" style="width:100%;min-height:1700px;border:0;border-radius:12px;background:#08111e" loading="lazy"></iframe>';
- panels.historytables.appendChild(historyTablesPanel);if(WORKSPACE_PILOT&&!WORKSPACE)historyTablesPanel.querySelector('iframe').src='history-tables.html?pilot=1';if(WORKSPACE)historyTablesPanel.querySelector('iframe').src='history-tables.html?v=multi-tour-1&workspace='+encodeURIComponent(WORKSPACE_ID);
+ historyTablesPanel.innerHTML='<div class="panelhead"><h2>Tournament History Tables</h2></div><p class="note">Historical scoring and cached weather side by side. No additional weather API calls.</p><iframe title="Tournament History Tables" scrolling="no" style="display:block;width:100%;height:620px;border:0;border-radius:12px;background:#08111e;overflow:hidden"></iframe>';
+ panels.historytables.appendChild(historyTablesPanel);
+ const historyFrame=historyTablesPanel.querySelector('iframe');
+ const historyURL='history-tables.html?v=20261128-single-scroll'+(WORKSPACE?'&workspace='+encodeURIComponent(WORKSPACE_ID):WORKSPACE_PILOT?'&pilot=1':'');
+ let historyResizeObserver=null,historyMutationObserver=null,historyFitQueued=false;
+ function fitHistoryFrame(){
+  if(panels.historytables.hidden||!historyFrame.clientWidth)return;
+  try{
+   const doc=historyFrame.contentDocument,body=doc?.body;
+   if(!body||!body.querySelector('#years'))return;
+   const height=Math.max(1,Math.ceil(body.getBoundingClientRect().bottom)+12);
+   if(historyFrame.style.height!==height+'px')historyFrame.style.height=height+'px';
+  }catch(e){}
+ }
+ function scheduleHistoryFit(){
+  if(historyFitQueued)return;
+  historyFitQueued=true;requestAnimationFrame(()=>{historyFitQueued=false;fitHistoryFrame();});
+ }
+ historyFrame.addEventListener('load',()=>{
+  historyResizeObserver?.disconnect();historyMutationObserver?.disconnect();
+  try{
+   const doc=historyFrame.contentDocument,body=doc?.body;if(!body||!body.querySelector('#years'))return;
+   doc.documentElement.classList.add('golf-history-embedded');
+   doc.documentElement.style.overflowY='hidden';body.style.overflowY='hidden';body.style.display='flow-root';body.style.margin='0';body.style.minHeight='0';
+   if(typeof ResizeObserver==='function'){historyResizeObserver=new ResizeObserver(scheduleHistoryFit);historyResizeObserver.observe(body);}
+   if(typeof MutationObserver==='function'){historyMutationObserver=new MutationObserver(scheduleHistoryFit);historyMutationObserver.observe(body,{childList:true,subtree:true,attributes:true,characterData:true});}
+   fitHistoryFrame();scheduleHistoryFit();doc.fonts?.ready.then(scheduleHistoryFit);
+  }catch(e){}
+ });
+ window.addEventListener('resize',scheduleHistoryFit);
  const livePanel=document.createElement("div");livePanel.className="panel";
  livePanel.innerHTML='<div class="panelhead"><h2>Live Tournament</h2><a href="live-tournament/" target="_blank" rel="noopener">Open full page</a></div><iframe title="Live Tournament Model" data-src="live-tournament/" scrolling="no" style="display:block;width:100%;height:620px;border:0;border-radius:12px;background:#08111e;overflow:hidden"></iframe>';
  panels.live.appendChild(livePanel);const liveFrame=livePanel.querySelector("iframe");
@@ -970,6 +998,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
   if(key==='bestbets')renderBestBets();
   if(key==='live'){if(!liveFrame.hasAttribute('src'))liveFrame.src=liveFrame.dataset.src+'?v=holeodds7';else requestAnimationFrame(fitLiveFrame);}
   if(key==='weather'){if(!weatherFrame.hasAttribute('src'))weatherFrame.src=weatherURL;else scheduleWeatherFit();}
+  if(key==='historytables'){if(!historyFrame.hasAttribute('src'))historyFrame.src=historyURL;else scheduleHistoryFit();}
   try{sessionStorage.setItem('gvm-v74-tab',key);}catch(e){}
  };
  for(const key of Object.keys(labels))buttons[key].addEventListener('click',()=>choose(key));

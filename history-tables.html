@@ -16,7 +16,48 @@ const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 function clock(x){let n=num(x);if(Number.isFinite(n)&&n>=0&&n<1)return Math.round(n*1440)%1440;let m=String(x||'').trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m)?$/i);if(!m)return NaN;let h=+m[1];if(m[3])h=h%12+(m[3].toLowerCase()==='pm'?12:0);return h*60+(+m[2]);}
 function wave(r){let round=Number(r.K);if(round!==1&&round!==2)return '';let t=clock(r.P);return Number.isFinite(t)?(t<720?'AM':'PM'):'';}
 function eventNames(rows){return [...new Set(rows.map(r=>r.D).filter(Boolean))].sort();}
-function load(){try{history=JSON.parse(localStorage.getItem(H)||'null')?.rows||[]}catch{history=[]}try{library=JSON.parse(localStorage.getItem(W)||'null')?.entries||[]}catch{library=[]}library=library.filter(([k,v])=>v?.data&&v?.name);const events=eventNames(history);let saved=null;if(!eventInitialized&&workspace&&history.length){try{saved=JSON.parse(localStorage.getItem(selectionKey)||'null')}catch{}}if(saved){selectedEvents=new Set((saved.events||[]).filter(x=>events.includes(x)));selectedCourses=new Set(saved.courses||[]);courseEvent=JSON.stringify([...selectedEvents].sort());eventInitialized=true;if(saved.basis)$('basis').value=saved.basis;drawEventOptions(events);updateCourses();$('status').textContent=history.length.toLocaleString()+' historical rounds · '+library.length+' weather datasets';return;}const previousCount=$('eventOptions').querySelectorAll('input').length;const previousAll=!eventInitialized||previousCount===selectedEvents.size;const retained=events.filter(x=>selectedEvents.has(x));selectedEvents=new Set(previousAll||(!retained.length&&selectedEvents.size)?events:retained);eventInitialized=true;drawEventOptions(events);updateCourses();$('status').textContent=`${history.length.toLocaleString()} historical player-round records · ${library.length} cached weather tournament datasets. No API calls made.`;}
+// Consolidated read view only: keep original dataset keys and recovery data.
+function weatherBackupKey(key){return /-local-backup-/.test(String(key));}
+function weatherCleanName(name){
+ const n=String(name||'').replace(/(?:\s*\((?:local backup|separate dataset)\))+\s*$/gi,'').trim();
+ if(/\brsm\s+classic\b/i.test(n)&&/seaside/i.test(n)&&/plantation/i.test(n))return 'The RSM Classic · Sea Island Golf Club (Seaside / Plantation Courses)';
+ return n;
+}
+function weatherIdentity(key,item){
+ if(key==='bermuda')return key;
+ const tour=String(key).match(/^(pga|euro|kft|alt):/)?.[1]||'unknown';
+ const name=weatherCleanName(item?.name).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\brsm\s+classic\s*#\s*2\b/g,'rsm classic').replace(/[^a-z0-9]+/g,' ').trim();
+ return name?'group:'+tour+':'+name:'raw:'+key;
+}
+function stableWeatherJSON(x){
+ if(Array.isArray(x))return '['+x.map(stableWeatherJSON).join(',')+']';
+ if(x&&typeof x==='object')return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stableWeatherJSON(x[k])).join(',')+'}';
+ return JSON.stringify(x)??'null';
+}
+function weatherEditionEqual(a,b){return a===b||stableWeatherJSON(a)===stableWeatherJSON(b);}
+function weatherStartEqual(a,b){return (a||'')===(b||'');}
+function groupWeatherEntries(entries){
+ const groups=new Map();
+ for(const [key,item] of entries){
+  if(!item?.data||typeof item.name!=='string'||weatherBackupKey(key)||/\(local backup\)\s*$/i.test(item.name))continue;
+  const id=weatherIdentity(key,item);
+  if(!groups.has(id))groups.set(id,{name:weatherCleanName(item.name),data:{},starts:{},sources:{},versions:{},aliases:[],conflicts:0});
+  const g=groups.get(id);g.aliases.push(key);
+  for(const [year,rows] of Object.entries(item.data)){
+   if(!Array.isArray(rows)||!rows.length)continue;
+   const prev=g.data[year],version=item.versions?.[year]||'',priorVersion=g.versions[year]||'';
+   const same=prev&&weatherEditionEqual(prev,rows)&&weatherStartEqual(g.starts[year],item.starts?.[year]);
+   if(prev&&!same)g.conflicts++;
+   // Prefer complete coverage; for equal coverage, prefer the latest known revision.
+   if(!prev||rows.length>prev.length||(rows.length===prev.length&&(version>priorVersion||(version===priorVersion&&key<g.sources[year])))){
+    g.data[year]=rows;g.starts[year]=item.starts?.[year]||'';g.sources[year]=key;g.versions[year]=version;
+   }
+  }
+ }
+ return [...groups.entries()].filter(([,g])=>Object.keys(g.data).length).sort((a,b)=>a[1].name.localeCompare(b[1].name)||a[0].localeCompare(b[0]));
+}
+
+function load(){try{history=JSON.parse(localStorage.getItem(H)||'null')?.rows||[]}catch{history=[]}try{library=JSON.parse(localStorage.getItem(W)||'null')?.entries||[]}catch{library=[]}library=groupWeatherEntries(library);const events=eventNames(history);let saved=null;if(!eventInitialized&&workspace&&history.length){try{saved=JSON.parse(localStorage.getItem(selectionKey)||'null')}catch{}}if(saved){selectedEvents=new Set((saved.events||[]).filter(x=>events.includes(x)));selectedCourses=new Set(saved.courses||[]);courseEvent=JSON.stringify([...selectedEvents].sort());eventInitialized=true;if(saved.basis)$('basis').value=saved.basis;drawEventOptions(events);updateCourses();$('status').textContent=history.length.toLocaleString()+' historical rounds · '+library.length+' weather datasets';return;}const previousCount=$('eventOptions').querySelectorAll('input').length;const previousAll=!eventInitialized||previousCount===selectedEvents.size;const retained=events.filter(x=>selectedEvents.has(x));selectedEvents=new Set(previousAll||(!retained.length&&selectedEvents.size)?events:retained);eventInitialized=true;drawEventOptions(events);updateCourses();$('status').textContent=`${history.length.toLocaleString()} historical player-round records · ${library.length} cached weather tournament datasets. No API calls made.`;}
 function updateEventSummary(){const options=$('eventOptions').querySelectorAll('input'),n=selectedEvents.size;$('eventSummary').textContent=!n?'Choose tournaments':n===1?[...selectedEvents][0]:n===options.length?'All '+n+' tournaments':n+' tournament names selected';$('eventAll').disabled=!options.length||n===options.length;$('eventNone').disabled=!n;}
 function drawEventOptions(events){const root=$('eventOptions');root.replaceChildren();for(const name of events){const label=document.createElement('label'),input=document.createElement('input'),span=document.createElement('span');input.type='checkbox';input.checked=selectedEvents.has(name);span.textContent=name;input.onchange=()=>{if(input.checked)selectedEvents.add(name);else selectedEvents.delete(name);updateEventSummary();updateCourses();};label.append(input,span);root.append(label);}updateEventSummary();}
 function setAllEvents(on){selectedEvents=new Set(on?eventNames(history):[]);for(const input of $('eventOptions').querySelectorAll('input'))input.checked=on;updateEventSummary();updateCourses();}

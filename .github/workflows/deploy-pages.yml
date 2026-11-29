@@ -22,6 +22,7 @@ jobs:
         run: |
           node odds-import.test.cjs
           node workspace-sync.test.cjs
+          node weather-library.test.cjs
           TZ=America/New_York node history-tables.test.cjs
           TZ=Australia/Sydney node history-tables.test.cjs
           node --test cloud-sync.test.cjs

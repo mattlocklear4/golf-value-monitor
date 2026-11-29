@@ -721,8 +721,40 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
   for(const el of groups[key].filter(Boolean))panel.appendChild(el);
  }
  const weatherPanel=document.createElement('div');weatherPanel.className='panel';
- weatherPanel.innerHTML='<div class="panelhead"><h2>Historical Weather</h2></div><p class="note">Historical wind, gusts, direction and rainfall. API requests run through a local or Netlify server; keys are never included in the browser.</p><iframe title="Historical Weather Dashboard" src="weather.html" style="width:100%;min-height:1250px;border:0;border-radius:12px;background:#08111e" loading="lazy"></iframe>';
- panels.weather.appendChild(weatherPanel);if(WORKSPACE)weatherPanel.querySelector('iframe').src='weather.html?workspace='+encodeURIComponent(WORKSPACE_ID)+'&tour='+encodeURIComponent(WORKSPACE_TOUR)+'&event='+encodeURIComponent(WORKSPACE.event_name)+'&course='+encodeURIComponent(WORKSPACE.course_name||'');
+ weatherPanel.innerHTML='<div class="panelhead"><h2>Historical Weather</h2></div><p class="note">Historical wind, gusts, direction and rainfall. API requests run through a local or Netlify server; keys are never included in the browser.</p><iframe title="Historical Weather Dashboard" scrolling="no" style="display:block;width:100%;height:620px;border:0;border-radius:12px;background:#08111e;overflow:hidden"></iframe>';
+ panels.weather.appendChild(weatherPanel);
+ const weatherFrame=weatherPanel.querySelector('iframe');
+ const weatherURL='weather.html?v=20261128-single-scroll'+(WORKSPACE?'&workspace='+encodeURIComponent(WORKSPACE_ID)+'&tour='+encodeURIComponent(WORKSPACE_TOUR)+'&event='+encodeURIComponent(WORKSPACE.event_name)+'&course='+encodeURIComponent(WORKSPACE.course_name||''):'');
+ let weatherResizeObserver=null,weatherMutationObserver=null,weatherFitQueued=false;
+ function fitWeatherFrame(){
+  if(panels.weather.hidden||!weatherFrame.clientWidth)return;
+  try{
+   const doc=weatherFrame.contentDocument,body=doc?.body;
+   if(!body||!body.querySelector('main'))return;
+   // Measure the natural-height body, including workspace banners and header.
+   // The document viewport height is deliberately excluded so the frame can shrink.
+   const rect=body.getBoundingClientRect();
+   const height=Math.max(1,Math.ceil(rect.bottom)+12);
+   if(weatherFrame.style.height!==height+'px')weatherFrame.style.height=height+'px';
+  }catch(e){}
+ }
+ function scheduleWeatherFit(){
+  if(weatherFitQueued)return;
+  weatherFitQueued=true;requestAnimationFrame(()=>{weatherFitQueued=false;fitWeatherFrame();});
+ }
+ weatherFrame.addEventListener('load',()=>{
+  weatherResizeObserver?.disconnect();weatherMutationObserver?.disconnect();
+  try{
+   const doc=weatherFrame.contentDocument,body=doc?.body;if(!body||!body.querySelector('main'))return;
+   doc.documentElement.classList.add('golf-weather-embedded');
+   // Apply directly as well, so a cached child stylesheet cannot restore scrolling.
+   doc.documentElement.style.overflowY='hidden';body.style.overflowY='hidden';body.style.display='flow-root';body.style.margin='0';body.style.minHeight='0';
+   if(typeof ResizeObserver==='function'){weatherResizeObserver=new ResizeObserver(scheduleWeatherFit);weatherResizeObserver.observe(body);}
+   if(typeof MutationObserver==='function'){weatherMutationObserver=new MutationObserver(scheduleWeatherFit);weatherMutationObserver.observe(body,{childList:true,subtree:true,attributes:true,characterData:true});}
+   fitWeatherFrame();scheduleWeatherFit();doc.fonts?.ready.then(scheduleWeatherFit);
+  }catch(e){}
+ });
+ window.addEventListener('resize',scheduleWeatherFit);
  const historyTablesPanel=document.createElement('div');historyTablesPanel.className='panel';
  historyTablesPanel.innerHTML='<div class="panelhead"><h2>Tournament History Tables</h2></div><p class="note">Historical scoring and cached weather side by side. No additional weather API calls.</p><iframe title="Tournament History Tables" src="history-tables.html?v=color-scale-20261125" style="width:100%;min-height:1700px;border:0;border-radius:12px;background:#08111e" loading="lazy"></iframe>';
  panels.historytables.appendChild(historyTablesPanel);if(WORKSPACE_PILOT&&!WORKSPACE)historyTablesPanel.querySelector('iframe').src='history-tables.html?pilot=1';if(WORKSPACE)historyTablesPanel.querySelector('iframe').src='history-tables.html?v=multi-tour-1&workspace='+encodeURIComponent(WORKSPACE_ID);
@@ -937,6 +969,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
   for(const k of Object.keys(labels)){const active=k===key;panels[k].hidden=!active;buttons[k].setAttribute('aria-selected',String(active));buttons[k].tabIndex=active?0:-1;}
   if(key==='bestbets')renderBestBets();
   if(key==='live'){if(!liveFrame.hasAttribute('src'))liveFrame.src=liveFrame.dataset.src+'?v=holeodds7';else requestAnimationFrame(fitLiveFrame);}
+  if(key==='weather'){if(!weatherFrame.hasAttribute('src'))weatherFrame.src=weatherURL;else scheduleWeatherFit();}
   try{sessionStorage.setItem('gvm-v74-tab',key);}catch(e){}
  };
  for(const key of Object.keys(labels))buttons[key].addEventListener('click',()=>choose(key));

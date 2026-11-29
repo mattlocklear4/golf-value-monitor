@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const html=fs.readFileSync(__dirname+'/history-tables.html','utf8');
 const cut=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert.ok(i>=0&&j>i);return html.slice(i,j);};
 const ctx=vm.createContext({});
-vm.runInContext(cut('const num=','function clock(')+cut('function buildMetricScale(','function table(')+cut('function localWeatherCoord(','function plot(')+'\nthis.api={buildMetricScale,scoreColor,scoreStyle,localWeatherCoord};',ctx);
+vm.runInContext(cut('const num=','function clock(')+cut('function buildMetricScale(','function table(')+cut('function localWeatherCoord(','function plot(')+'\nthis.api={buildMetricScale,scoreColor,scoreStyle,localWeatherCoord,rainValue,rainAxis};',ctx);
 const {buildMetricScale:scale,scoreColor:color,scoreStyle:style,localWeatherCoord:coord}=ctx.api;
 const rows=[{B:2024,K:1,R:-3,Z:.60,AB:.8},{B:2024,K:2,R:-1,Z:.70,AB:.7},{B:2025,K:1,R:0,Z:.90,AB:.6},{B:2025,K:2,R:-2,Z:.80,AB:.9}];
 const a=scale(rows,'B','Z'),g=scale(rows,'B','AB'),s=scale(rows,'B','R');
@@ -21,3 +21,12 @@ assert.ok(Number.isNaN(coord('2025-02-30T00:00:00')));assert.ok(Number.isNaN(coo
 assert.match(html,/dates=data.map\(r=>localWeatherCoord\(r.t\)\)/);assert.match(html,/ts=localWeatherCoord\(date\+'T00:00:00'\)/);
 assert.match(html,/height:460px/);
 console.log('History metric scales and course-local gridline tests passed');
+const {rainValue:rv,rainAxis:ra}=ctx.api;
+assert.equal(rv({rain:0}),0);assert.equal(rv({rain:'0.05'}),.05);
+assert.ok(Number.isNaN(rv({rain:null})));assert.ok(Number.isNaN(rv({rain:''})));assert.ok(Number.isNaN(rv({rain:-1})));assert.ok(Number.isNaN(rv({})));
+assert.equal(ra([{}, {rain:null}]),null);
+assert.ok(ra([{rain:.05},{rain:0}]).max>=.05);
+assert.ok(ra([{rain:1.25}]).max>=1.25);
+assert.equal(ra([{rain:0}]).max,.04);
+assert.match(html,/Hourly precipitation \(right axis\)/);assert.match(html,/Precipitation: /);
+console.log('12 precipitation regression assertions passed');

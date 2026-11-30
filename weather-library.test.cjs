@@ -17,3 +17,20 @@ for(const html of files){
 }
 assert.match(files[0],/archiveWeatherEdition/);assert.match(files[0],/includes recovery copies/);assert.match(files[1],/library=groupWeatherEntries\(library\)/);
 console.log('Weather library grouping and recovery regression assertions passed');
+{
+ const html=files[0],start=html.indexOf('function workspaceWeatherMatches('),end=html.indexOf('function stableWeatherJSON(',start);
+ const ctx=vm.createContext({});vm.runInContext(html.slice(start,end)+'\nthis.api={workspaceWeatherMatches,visibleWeatherKeys};',ctx);
+ const {workspaceWeatherMatches:m,visibleWeatherKeys:v}=ctx.api;
+ const groups={'group:euro:aus1':{name:'ISPS Handa Australian Open (now Crown Australian Open) · Kingston Heath GC;Victoria GC'},'group:euro:aus2':{name:'Australian Open · The Lakes GC'},'group:euro:pga':{name:'Australian PGA Championship · The Lakes GC'},'group:pga:hero':{name:'Hero World Challenge · Albany GC'},'group:pga:rsm':{name:'The RSM Classic · Sea Island'},bermuda:{name:'Bermuda'}};
+ assert.equal(v(groups,'euro:2026:open','euro','Australian Open',false).length,2);
+ assert.equal(m('group:euro:pga',groups['group:euro:pga'],'euro','Australian Open'),false);
+ assert.equal(v(groups,'pga:2026:hero','pga','Hero World Challenge',false)[0],'group:pga:hero');
+ assert.equal(v(groups,'euro:2026:new','euro','New Tournament',false).length,0);
+ assert.equal(v(groups,'euro:2026:new','euro','New Tournament',true).length,5);
+ assert.equal(v(groups,'','','',false).length,5);
+ assert.equal(v({bermuda:groups.bermuda},'euro:2026:new','euro','New Tournament',false).length,0);
+ assert.equal(v({bermuda:groups.bermuda},'','','',false)[0],'bermuda');
+ assert.equal(m('group:pga:hero',groups['group:pga:hero'],'euro','Hero World Challenge'),false);
+ assert.match(html,/currentCourse=key\|\|''/);assert.match(html,/if\(!hasData\)/);assert.match(html,/weatherShowAll/);
+ console.log('12 workspace weather visibility regression assertions passed');
+}

@@ -54,7 +54,7 @@ html.golf-weather-embedded body{display:flow-root;margin:0;min-height:0}
 <section class="panel"><div class="chart-title">Hourly precipitation</div><div class="sub">Inches per hour · rainfall shown as bars · hover or tap for exact amounts</div><div class="legend" id="rainlegend"></div><div class="chart-wrap"><canvas class="chart" id="rainChart"></canvas><div class="tip" id="rainTip"></div></div></section>
 <div class="grid2"><section class="panel"><div class="chart-title">Daily rainfall totals</div><div class="sub">Inches · grouped by tournament day</div><div class="chart-wrap"><canvas class="chart" id="dailyChart"></canvas><div class="tip" id="dailyTip"></div></div></section><section class="panel"><div class="chart-title">Weather summary by year</div><div class="sub">Metrics calculated from the selected hours</div><div class="table-scroll"><table><thead><tr><th>Year</th><th>Avg wind</th><th>Peak gust</th><th>Total rain</th><th>Hours</th></tr></thead><tbody id="summary"></tbody></table></div><p class="note">Weather data is from your uploaded Visual Crossing export. All times are the local timestamps supplied in that workbook. No simulated observations are used.</p></section></div>
 <section class="panel"><div class="chart-title">Import another tournament / retrieve via API</div><p class="note">This prototype starts with Bermuda data offline. Retrieved tournaments are added to the course selector. You can also import Visual Crossing Timeline CSV files (one file per year) to explore a new course. API retrieval is a prototype option; for production, the API key should be stored behind a server-side endpoint rather than in a public HTML page.</p><div class="controls"><div class="control"><label>Import Visual Crossing CSV</label><input type="file" id="csv" accept=".csv,text/csv" multiple></div><div class="control"><label>Import as year</label><input id="importYear" type="number" min="2000" max="2100" value="2026"></div><button id="importBtn" class="secondary">Load CSV</button></div><details style="margin-top:16px"><summary style="cursor:pointer;font-weight:650">Visual Crossing API test (local only)</summary><p class="note">The key you enter is used directly in your browser request and is not saved in the file. Do not use this method on a public deployment; a secure proxy is needed.</p><div class="controls"><div class="control"><label>API key</label><input id="apiKey" type="password" disabled placeholder="Use secure Tournament Finder below"></div><div class="control" style="flex:2"><label>Course address / coordinates</label><input id="address" value="5 Port Royal Golf Course Road, Southampton, Bermuda"></div><div class="control"><label>Start date (choose previous Sunday for prior-week rain)</label><input id="start" type="date" value="2026-11-08"></div><div class="control"><label>End date (inclusive)</label><input id="end" type="date" value="2026-11-15"></div><button id="fetchBtn">Fetch hourly data</button></div></details><div id="status" class="status"></div></section>
-<section class="panel" id="apiWizard"><div class="chart-title">Tournament finder · DataGolf + Visual Crossing</div><p class="note">API keys stay on your local server or in Netlify environment variables; they are not entered in this page. DataGolf schedules may not cover every historical year or contain exact round dates; verify the selected dates.</p><div class="controls"><div class="control"><label>Tour</label><select id="dgTour"><option value="pga">PGA Tour</option><option value="euro">DP World Tour</option><option value="kft">Korn Ferry</option><option value="alt">LIV</option></select></div><div class="control"><label>Season</label><select id="dgSeason"><option value="2026">2026</option><option value="2025">2025</option><option value="2024">2024</option><option value="2023">2023</option><option value="2022">2022</option><option value="2021">2021</option></select></div><button id="dgLoad" class="secondary">Load tournaments</button></div><div class="controls"><div class="control" style="flex:2"><label>Tournament</label><select id="dgEvent"><option value="">Load a schedule first</option></select></div><div class="control"><label>Course coordinates / address (editable)</label><input id="dgLocation" placeholder="Latitude,longitude or course address"></div></div><div class="controls"><div class="control"><label>Round 1 date (editable)</label><input id="dgRound1" type="date"></div><div class="control"><label>Round 4 Sunday (editable)</label><input id="dgRound4" type="date"></div><button id="dgDates" class="secondary">Calculate 15-day window</button></div><p id="dgWindow" class="fine">Select a tournament, then verify its dates. We request the previous Sunday through the Round 4 Sunday, inclusive.</p><div class="controls"><button id="dgFetch">Fetch 15-day hourly weather</button><button id="dgHistory" class="secondary">Find past 5 editions</button><button id="dgBatch" class="secondary" hidden>Download missing editions</button></div><p id="dgStatus" class="status" role="status"></p><div id="dgHistoryResults" class="fine" aria-live="polite"></div><p class="fine"><button id="weatherExport" class="secondary">Export saved weather library (includes recovery copies)</button> <label style="display:inline-block">Import saved library <input type="file" id="weatherImport" accept=".json,application/json"></label></p><p id="weatherCacheStatus" class="fine"></p><p class="fine">The tournament dropdown combines years from matching tournament/course names. Recovery copies and alternate versions remain in the JSON export; conflicting records are not deleted. Historical weather is cached in this browser when storage is available. Find past editions to load DataGolf schedules; weather downloads are intentionally one edition at a time to control API usage. Confirm dates and venue for each edition.</p></section></main><script>
+<section class="panel" id="apiWizard"><div class="chart-title">Tournament finder · DataGolf + Visual Crossing</div><p class="note">API keys stay on your local server or in Netlify environment variables; they are not entered in this page. Years before 2024 use DataGolf's historical event list (calendar year). Older records may lack course or exact round dates; verify the location and dates before fetching weather.</p><div class="controls"><div class="control"><label>Tour</label><select id="dgTour"><option value="pga">PGA Tour</option><option value="euro">DP World Tour</option><option value="kft">Korn Ferry</option><option value="alt">LIV</option></select></div><div class="control"><label>Season</label><select id="dgSeason"><option value="2026">2026</option><option value="2025">2025</option><option value="2024">2024</option><option value="2023">2023</option><option value="2022">2022</option><option value="2021">2021</option></select></div><button id="dgLoad" class="secondary">Load tournaments</button></div><div class="controls"><div class="control" style="flex:2"><label>Tournament</label><select id="dgEvent"><option value="">Load a schedule first</option></select></div><div class="control"><label>Course coordinates / address (editable)</label><input id="dgLocation" placeholder="Latitude,longitude or course address"></div></div><div class="controls"><div class="control"><label>Round 1 date (editable)</label><input id="dgRound1" type="date"></div><div class="control"><label>Round 4 Sunday (editable)</label><input id="dgRound4" type="date"></div><button id="dgDates" class="secondary">Calculate 15-day window</button></div><p id="dgWindow" class="fine">Select a tournament, then verify its dates. We request the previous Sunday through the Round 4 Sunday, inclusive.</p><div class="controls"><button id="dgFetch">Fetch 15-day hourly weather</button><button id="dgHistory" class="secondary">Find past 5 editions</button><button id="dgBatch" class="secondary" hidden>Download missing editions</button></div><p id="dgStatus" class="status" role="status"></p><div id="dgHistoryResults" class="fine" aria-live="polite"></div><p class="fine"><button id="weatherExport" class="secondary">Export saved weather library (includes recovery copies)</button> <label style="display:inline-block">Import saved library <input type="file" id="weatherImport" accept=".json,application/json"></label></p><p id="weatherCacheStatus" class="fine"></p><p class="fine">The tournament dropdown combines years from matching tournament/course names. Recovery copies and alternate versions remain in the JSON export; conflicting records are not deleted. Historical weather is cached in this browser when storage is available. Find past editions to load DataGolf schedules; weather downloads are intentionally one edition at a time to control API usage. Confirm dates and venue for each edition.</p></section></main><script>
 // Populate the season selector independently of API loading so years remain available
 // even if a later script or remote API fails.
 (function(){
@@ -351,21 +351,63 @@ let schedule=[];let historyMatches=[];
 function dateOnly(v){if(!v)return '';if(typeof v==='number'){if(v>1000000000)return new Date(v*1000).toISOString().slice(0,10);return ''}const m=String(v).match(/\d{4}-\d{2}-\d{2}/);return m?m[0]:''}
 function first(obj,keys){for(const k of keys)if(obj[k]!==undefined&&obj[k]!==null&&obj[k]!=='')return obj[k];return ''}
 function eventsFrom(data){let arrays=[];function walk(x,depth){if(depth>3||!x)return;if(Array.isArray(x)){if(x.some(e=>e&&typeof e==='object'&&!Array.isArray(e)&&first(e,['event_name','eventName','tournament_name','tournamentName','name'])))arrays.push(x);else x.slice(0,6).forEach(e=>walk(e,depth+1))}else if(typeof x==='object')Object.values(x).forEach(v=>walk(v,depth+1))}walk(data,0);return arrays.sort((a,b)=>b.length-a.length)[0]||[]}
+function archiveEventsForYear(data,year){
+ return eventsFrom(data).filter(e=>Number(first(e,['calendar_year','year','season']))===Number(year)).map(e=>({...e,_archive:true}));
+}
+function weatherFinderEndpoint(tour,year){
+ const historical=Number(year)<2024;
+ return {historical,url:'https://gyyasyrcrbhimeyaddga.supabase.co/functions/v1/'+(historical?'golf-datagolf-history?tour='+encodeURIComponent(tour==='alt'?'liv':tour):'golf-datagolf-schedule?tour='+encodeURIComponent(tour==='alt'?'liv':tour)+'&season='+encodeURIComponent(year))};
+}
+function weatherEventLocation(e){
+ const course=e.course&&typeof e.course==='object'?e.course:{};
+ const lat=first(e,['latitude','lat','course_latitude','course_lat','lat_course'])||first(course,['latitude','lat']);
+ const lon=first(e,['longitude','long','lng','course_longitude','course_lon','lon_course'])||first(course,['longitude','long','lng']);
+ const venue=first(e,['course_name','courseName','venue','course','location']);
+ return lat!==''&&lon!==''?lat+','+lon:typeof venue==='string'?venue:first(course,['name','course_name','address']);
+}
+
 function addDays(s,n){let d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
 function sundayBefore(s){let d=new Date(s+'T12:00:00Z');let weekday=d.getUTCDay();return addDays(s,-weekday)}
 function windowDates(){let r1=el('dgRound1').value,r4=el('dgRound4').value;if(!r1||!r4){status('Enter and verify both tournament dates.');return null}let start=addDays(sundayBefore(r1),-7),end=r4;let days=(Date.parse(end)-Date.parse(start))/86400000+1;if(days<8||days>24){status('Date window is '+days+' days. Please verify the dates.');return null}el('dgWindow').textContent='Weather request: '+start+' 00:00 through '+end+' 23:00 (course local time) · '+days+' calendar days. Pre-event rainfall is the first 7 days.';return {start,end}}
-el('dgLoad').onclick=async()=>{status('Loading DataGolf '+season.value+' schedule…');let url='https://gyyasyrcrbhimeyaddga.supabase.co/functions/v1/golf-datagolf-schedule?tour='+encodeURIComponent(el('dgTour').value)+'&season='+season.value;try{let r=await golfWeatherFetch(url);if(!r.ok)throw Error('HTTP '+r.status);schedule=eventsFrom(await r.json());if(!schedule.length)throw Error('No recognizable event list in the schedule response');el('dgEvent').replaceChildren();schedule.forEach((e,i)=>{let o=document.createElement('option');o.value=i;o.textContent=first(e,['event_name','eventName','tournament_name','tournamentName','name'])+' · '+first(e,['course','course_name','courseName','venue','location']) ;el('dgEvent').append(o)});el('dgEvent').dispatchEvent(new Event('change'));status('Loaded '+schedule.length+' events. Verify course coordinates and dates before fetching weather.')}catch(e){status('DataGolf schedule failed: '+e.message+'. Check local backend / Netlify function and environment variables.')}};
-el('dgEvent').onchange=()=>{selectedHistoricalEvent=null;let e=schedule[Number(el('dgEvent').value)];if(!e)return;let lat=first(e,['latitude','lat','course_latitude','course_lat','lat_course']),lon=first(e,['longitude','long','lng','course_longitude','course_lon','lon_course']);let course=e.course&&typeof e.course==='object'?e.course:{};lat=lat||first(course,['latitude','lat']);lon=lon||first(course,['longitude','long','lng']);el('dgLocation').value=lat!==''&&lon!==''?lat+','+lon:first(e,['course_name','courseName','course','venue','location'])||'';let start=dateOnly(first(e,['start_date','startDate','date_start','first_round_date','date','event_date'])),end=dateOnly(first(e,['end_date','endDate','date_end','last_round_date']));el('dgRound1').value=start;el('dgRound4').value=end||(start?addDays(start,3):'');if(start)windowDates();else el('dgWindow').textContent='DataGolf did not provide a recognized start date. Enter the Thursday and Sunday manually.'};
+el('dgLoad').onclick=async()=>{
+ const tour=el('dgTour').value,year=season.value,btn=el('dgLoad'),request=weatherFinderEndpoint(tour,year);
+ btn.disabled=true;schedule=[];selectedHistoricalEvent=null;historyMatches=[];el('dgBatch').hidden=true;el('dgHistoryResults').replaceChildren();
+ el('dgEvent').replaceChildren(new Option('Loading tournaments…',''));el('dgLocation').value='';el('dgRound1').value='';el('dgRound4').value='';
+ status('Loading DataGolf '+year+(request.historical?' historical event list…':' schedule…'));
+ try{
+  const r=await golfWeatherFetch(request.url);
+  if(!r.ok){let detail='';try{const j=await r.json();detail=typeof j.error==='string'?j.error:'';}catch{}throw Error('HTTP '+r.status+(detail?' · '+detail:''));}
+  const data=await r.json();
+  if(tour!==el('dgTour').value||year!==season.value){el('dgEvent').replaceChildren(new Option('Load tournaments for selected year',''));status('Tour or year changed. Click Load tournaments again.');return;}
+  schedule=request.historical?archiveEventsForYear(data,year):eventsFrom(data);
+  if(!schedule.length)throw Error('No events found for '+year+' in the '+(request.historical?'historical archive':'schedule'));
+  el('dgEvent').replaceChildren(new Option('Choose a tournament',''));
+  schedule.forEach((e,i)=>{const venue=first(e,['course_name','courseName','venue','course','location']);el('dgEvent').append(new Option(eventName(e)+(typeof venue==='string'&&venue?' · '+venue:''),String(i)));});
+  status('Loaded '+schedule.length+' '+(request.historical?'historical events (calendar year)':'scheduled events')+'. Choose a tournament and verify course and dates before fetching weather.');
+ }catch(e){el('dgEvent').replaceChildren(new Option('Load tournaments first',''));status('DataGolf '+(request.historical?'historical event list':'schedule')+' failed: '+e.message+'. You can retry or enter the course and dates manually.');}
+ finally{btn.disabled=false;}
+};
+el('dgEvent').onchange=()=>{
+ selectedHistoricalEvent=null;
+ if(el('dgEvent').value==='')return;
+ const e=schedule[Number(el('dgEvent').value)];if(!e)return;
+ const dates=historicalDates(e);
+ el('dgLocation').value=weatherEventLocation(e)||'';
+ el('dgRound1').value=dates.start;el('dgRound4').value=dates.end;
+ if(dates.start&&dates.end)windowDates();else el('dgWindow').textContent='Enter verified first and final round dates manually.';
+ if(e._archive)status('Historical archive edition. Verify the actual round dates and course address/coordinates before fetching. '+(!el('dgLocation').value?'This record lacks a course location. Enter it manually.':''));
+};
+for(const id of ['dgTour','dgSeason'])el(id).addEventListener('change',()=>{schedule=[];selectedHistoricalEvent=null;historyMatches=[];el('dgEvent').replaceChildren(new Option('Load tournaments first',''));el('dgBatch').hidden=true;el('dgHistoryResults').replaceChildren();el('dgLocation').value='';el('dgRound1').value='';el('dgRound4').value='';status('Click Load tournaments for this selection.');});
 el('dgDates').onclick=()=>{status('');windowDates()};
 function historicalDates(e){
- const raw=dateOnly(first(e,['start_date','startDate','date','event_date']));
+ const raw=dateOnly(first(e,['start_date','startDate','date_start','first_round_date','date','event_date']));
  if(!raw)return {start:'',end:'',needsReview:true};
  const archive=!!e._archive;
  const weekday=new Date(raw+'T12:00:00Z').getUTCDay();
  // Historical event-list date is the tournament's final Sunday, not round one.
- if(archive && weekday===0)return {start:addDays(raw,-3),end:raw,needsReview:false};
- if(archive)return {start:raw,end:addDays(raw,3),needsReview:true};
- return {start:raw,end:dateOnly(first(e,['end_date','endDate','date_end']))||addDays(raw,3),needsReview:false};
+ if(archive && weekday===0)return {start:addDays(raw,-3),end:raw,needsReview:true};
+ if(archive)return {start:'',end:'',needsReview:true};
+ return {start:raw,end:dateOnly(first(e,['end_date','endDate','date_end','last_round_date']))||addDays(raw,3),needsReview:false};
 }
 function eventName(e){return String(first(e,['event_name','eventName','tournament_name','name'])||'')}
 function normalizeEvent(s){return String(s).toLowerCase().replace(/\b(the|presented by|championship|open|golf|tournament|invitational)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim()}
@@ -376,13 +418,13 @@ function historyMatch(base,e){
  return a.length>=5&&b.length>=5&&(a===b||a.includes(b)||b.includes(a));
 }
 el('dgHistory').onclick=async()=>{
- const base=schedule[Number(el('dgEvent').value)];if(!base){status('Load a schedule and choose a tournament first.');return}
+ const base=el('dgEvent').value===''?null:schedule[Number(el('dgEvent').value)];if(!base){status('Load a schedule and choose a tournament first.');return}
  const tour=el('dgTour').value,seasonYear=Number(el('dgSeason').value),results=el('dgHistoryResults');
  results.replaceChildren();status('Checking available schedules and historical event IDs…');
  const matches=[];el('dgBatch').hidden=true;
  let archive=[],archiveError='';
  try{
-  const r=await golfWeatherFetch('https://gyyasyrcrbhimeyaddga.supabase.co/functions/v1/golf-datagolf-history?tour='+encodeURIComponent(tour));
+  const r=await golfWeatherFetch('https://gyyasyrcrbhimeyaddga.supabase.co/functions/v1/golf-datagolf-history?tour='+encodeURIComponent(tour==='alt'?'liv':tour));
   if(!r.ok)throw Error('HTTP '+r.status+': '+(await r.text()).slice(0,100));
   const j=await r.json();archive=Array.isArray(j)?j:Array.isArray(j.events)?j.events:Array.isArray(j.event_list)?j.event_list:[];
  }catch(e){archiveError=e.message}
@@ -402,7 +444,7 @@ el('dgHistory').onclick=async()=>{
                 candidates.find(e=>historyMatch(base,e));
     if(found){
      const date=dateOnly(first(found,['date','start_date','startDate','event_date']));
-     match={...found,event_name:eventName(found),start_date:date,course:first(found,['course','course_name'])||first(base,['course','course_name']),latitude:first(found,['latitude'])||first(base,['latitude']),longitude:first(found,['longitude'])||first(base,['longitude']),_archive:true};
+     match={...found,event_name:eventName(found),start_date:date,_archive:true};
     }
    }
    if(!match)error=archiveError?'Historical archive unavailable: '+archiveError:'No historical ID/name match found';
@@ -418,12 +460,12 @@ el('dgHistory').onclick=async()=>{
   if(m.event){
    const b=document.createElement('button');b.className='secondary';b.textContent='Use this edition';b.onclick=()=>{
     const e=m.event,lat=first(e,['latitude','lat']),lon=first(e,['longitude','long','lng']);
-    el('dgLocation').value=lat!==''&&lon!==''?lat+','+lon:first(e,['course','location']);
+    el('dgLocation').value=weatherEventLocation(e)||'';
     const dates=historicalDates(e);
     el('dgRound1').value=dates.start;
     el('dgRound4').value=dates.end;
     el('dgSeason').value=String(m.year);
-    windowDates();selectedHistoricalEvent=e;
+    if(dates.start&&dates.end)windowDates();else el('dgWindow').textContent='Enter verified first and final round dates manually.';selectedHistoricalEvent=e;
     status('Selected '+m.year+' edition'+(e._archive?' from historical archive; verify date and venue carefully':'')+'. Verify dates and course before fetching.');
    };line.appendChild(b);
   }
@@ -439,7 +481,7 @@ el('dgBatch').onclick=async()=>{
  const editions=historyMatches.filter(m=>m.event);
  if(!editions.length)return;
  const uncertain=editions.filter(m=>m.dates.needsReview);
- if(uncertain.length){status('Batch download paused: verify dates manually for '+uncertain.map(m=>m.year).join(', ')+'.');return}
+ if(uncertain.length){status('Batch download paused: use each archive edition individually and verify dates and course for '+uncertain.map(m=>m.year).join(', ')+'.');return}
  const base=schedule[Number(el('dgEvent').value)]||{};
  const tour=el('dgTour').value;
  const baseLat=first(base,['latitude','lat']),baseLon=first(base,['longitude','long','lng']);
@@ -483,8 +525,8 @@ el('dgBatch').onclick=async()=>{
  finally{btn.disabled=false}
 };
 
-el('dgFetch').onclick=async()=>{let dates=windowDates();if(!dates)return;let loc=el('dgLocation').value.trim();if(!loc){status('Enter course coordinates or address.');return}let url='https://gyyasyrcrbhimeyaddga.supabase.co/functions/v1/golf-visualcrossing?location='+encodeURIComponent(loc)+'&start='+dates.start+'&end='+dates.end;status('Fetching historical hourly weather…');try{let r=await golfWeatherFetch(url);if(!r.ok)throw Error('HTTP '+r.status+': '+(await r.text()).slice(0,120));let d=await r.json(),rows=[];for(let day of d.days||[])for(let h of day.hours||[])rows.push({t:day.datetime+'T'+h.datetime,wind:h.windspeed,gust:h.windgust,rain:h.precip,dir:h.winddir});if(!rows.length)throw Error('No hourly records returned');let y=el('dgRound1').value.slice(0,4);const ev=selectedHistoricalEvent||schedule[Number(el('dgEvent').value)]||{};
-const eventName=String(first(ev,['event_name','eventName','tournament_name','name'])||'Imported tournament');
+el('dgFetch').onclick=async()=>{let dates=windowDates();if(!dates)return;let loc=el('dgLocation').value.trim();if(!loc){status('Enter course coordinates or address.');return}let url='https://gyyasyrcrbhimeyaddga.supabase.co/functions/v1/golf-visualcrossing?location='+encodeURIComponent(loc)+'&start='+dates.start+'&end='+dates.end;status('Fetching historical hourly weather…');try{let r=await golfWeatherFetch(url);if(!r.ok)throw Error('HTTP '+r.status+': '+(await r.text()).slice(0,120));let d=await r.json(),rows=[];for(let day of d.days||[])for(let h of day.hours||[])rows.push({t:day.datetime+'T'+h.datetime,wind:h.windspeed,gust:h.windgust,rain:h.precip,dir:h.winddir});if(!rows.length)throw Error('No hourly records returned');let y=el('dgRound1').value.slice(0,4);const ev=selectedHistoricalEvent||(el('dgEvent').value!==''?schedule[Number(el('dgEvent').value)]:null)||{};
+const eventName=String(first(ev,['event_name','eventName','tournament_name','name'])||weatherEventName||'Imported tournament');
 const venue=String(first(ev,['course','course_name','courseName','venue'])||loc);
 const key=el('dgTour').value+':'+String(first(ev,['event_id','eventId'])||eventName.toLowerCase().replace(/[^a-z0-9]+/g,'-'))+':'+loc;
 addCourse(key,eventName+' · '+venue,y,rows,addDays(dates.start,7));

@@ -23,6 +23,7 @@ jobs:
           node odds-import.test.cjs
           node workspace-sync.test.cjs
           node weather-library.test.cjs
+          node weather-finder.test.cjs
           node history-winning-score.test.cjs
           TZ=America/New_York node history-tables.test.cjs
           TZ=Australia/Sydney node history-tables.test.cjs

@@ -88,6 +88,35 @@ function weatherIdentity(key,item){
  const name=weatherCleanName(item?.name).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\brsm\s+classic\s*#\s*2\b/g,'rsm classic').replace(/[^a-z0-9]+/g,' ').trim();
  return name?'group:'+tour+':'+name:'raw:'+key;
 }
+function weatherCoords(value){
+ const m=String(value||'').trim().match(/^([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)$/);
+ if(!m)return '';
+ const lat=Number(m[1]),lon=Number(m[2]);
+ return Math.abs(lat)<=90&&Math.abs(lon)<=180?lat+','+lon:'';
+}
+function weatherNameParts(key,item){
+ const name=weatherCleanName(item?.name),at=name.lastIndexOf(' · ');
+ const event=at<0?name:name.slice(0,at),venue=at<0?'':name.slice(at+3);
+ const tour=String(key).split(':')[0];
+ const location=weatherCoords(String(key).split(':').slice(2).join(':'));
+ const norm=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ return {name,event,venue,tour,location,eventNorm:norm(event),coordinateLabel:weatherCoords(venue)};
+}
+function canonicalWeatherName(key,item,entries){
+ const p=weatherNameParts(key,item);
+ if(!p.coordinateLabel||!p.location||p.coordinateLabel!==p.location)return p.name;
+ const candidates=new Map();
+ for(const [k,v] of entries){
+  if(weatherBackupKey(k)||!v?.name||/\(local backup\)\s*$/i.test(v.name))continue;
+  const q=weatherNameParts(k,v);
+  if(q.tour===p.tour&&q.eventNorm===p.eventNorm&&q.location===p.location&&q.venue&&!q.coordinateLabel)candidates.set(weatherIdentity(k,v),q.name);
+ }
+ return candidates.size===1?[...candidates.values()][0]:p.name;
+}
+function canonicalWeatherIdentity(key,item,entries){
+ return weatherIdentity(key,{name:canonicalWeatherName(key,item,entries)});
+}
+
 function stableWeatherJSON(x){
  if(Array.isArray(x))return '['+x.map(stableWeatherJSON).join(',')+']';
  if(x&&typeof x==='object')return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stableWeatherJSON(x[k])).join(',')+'}';
@@ -99,9 +128,9 @@ function groupWeatherEntries(entries){
  const groups=new Map();
  for(const [key,item] of entries){
   if(!item?.data||typeof item.name!=='string'||weatherBackupKey(key)||/\(local backup\)\s*$/i.test(item.name))continue;
-  const id=weatherIdentity(key,item);
-  if(!groups.has(id))groups.set(id,{name:weatherCleanName(item.name),data:{},starts:{},sources:{},versions:{},aliases:[],conflicts:0});
-  const g=groups.get(id);g.aliases.push(key);
+  const name=canonicalWeatherName(key,item,entries),id=weatherIdentity(key,{name});
+  if(!groups.has(id))groups.set(id,{name,data:{},starts:{},sources:{},versions:{},aliases:[],conflicts:0});
+  const g=groups.get(id);g.aliases.push(key);const legacy=weatherIdentity(key,item);if(legacy!==id&&!g.aliases.includes(legacy))g.aliases.push(legacy);
   for(const [year,rows] of Object.entries(item.data)){
    if(!Array.isArray(rows)||!rows.length)continue;
    const prev=g.data[year],version=item.versions?.[year]||'',priorVersion=g.versions[year]||'';
@@ -174,7 +203,8 @@ async function syncWeatherCloud(pushLocal=false){
     archiveWeatherEdition(key,WEATHER_LIBRARY[key].name,year,local,WEATHER_LIBRARY[key].starts?.[year]);
    }
    WEATHER_LIBRARY[key] ||= {name:row.course_name,data:{},starts:{}};
-   WEATHER_LIBRARY[key].name=weatherCleanName(row.course_name);
+   const incomingName=weatherCleanName(row.course_name),previousName=WEATHER_LIBRARY[key].name;
+   WEATHER_LIBRARY[key].name=canonicalWeatherName(key,{name:incomingName},[[key,{name:previousName}],...Object.entries(WEATHER_LIBRARY),...(remote||[]).map(r=>[r.dataset_key,{name:r.course_name}])]);
    WEATHER_LIBRARY[key].data[year]=row.hourly_data;
    WEATHER_LIBRARY[key].starts ||= {};
    WEATHER_LIBRARY[key].starts[year]=row.start_date||'';
@@ -188,7 +218,7 @@ async function syncWeatherCloud(pushLocal=false){
     for(const [year,rows] of Object.entries(item.data||{})){
      const id=key+'|'+year;
      if(known.has(id)||!Array.isArray(rows)||!rows.length)continue;
-     if((remote||[]).some(r=>String(r.year)===String(year)&&weatherIdentity(r.dataset_key,{name:r.course_name})===weatherIdentity(key,item)&&weatherEditionEqual(rows,r.hourly_data)&&weatherStartEqual(item.starts?.[year],r.start_date)))continue;
+     if((remote||[]).some(r=>String(r.year)===String(year)&&canonicalWeatherIdentity(r.dataset_key,{name:r.course_name},Object.entries(WEATHER_LIBRARY))===canonicalWeatherIdentity(key,item,Object.entries(WEATHER_LIBRARY))&&weatherEditionEqual(rows,r.hourly_data)&&weatherStartEqual(item.starts?.[year],r.start_date)))continue;
      const {data:written,error:writeError}=await golfWeatherClient.from('user_weather_library').upsert({user_id:weatherCloudUser,dataset_key:key,year,course_name:weatherCleanName(item.name),start_date:item.starts?.[year]||null,hourly_data:rows,updated_at:new Date().toISOString()},{onConflict:'user_id,dataset_key,year',ignoreDuplicates:true}).select('updated_at').maybeSingle();
      if(writeError)throw writeError;
      if(written?.updated_at){weatherCloudVersions.set(id,written.updated_at);item.versions||={};item.versions[year]=written.updated_at;uploaded++;(remote||[]).push({dataset_key:key,year,course_name:item.name,start_date:item.starts?.[year]||null,hourly_data:rows});}
@@ -274,7 +304,7 @@ function selectCourse(key){
 }
 $('course').addEventListener('change',e=>selectCourse(e.target.value));
 function addCourse(key,name,year,rows,preSunday){
- saveCurrent();name=weatherCleanName(name);
+ saveCurrent();name=canonicalWeatherName(key,{name:weatherCleanName(name)},Object.entries(WEATHER_LIBRARY));
  if(!WEATHER_LIBRARY[key])WEATHER_LIBRARY[key]={name,data:{},starts:{}};
  const item=WEATHER_LIBRARY[key];item.name=name;item.starts||={};
  if(item.data[year]&&(!weatherEditionEqual(item.data[year],rows)||!weatherStartEqual(item.starts[year],preSunday)))archiveWeatherEdition(key,name,year,item.data[year],item.starts[year]);
@@ -358,6 +388,20 @@ function weatherFinderEndpoint(tour,year){
  const historical=Number(year)<2024;
  return {historical,url:'https://gyyasyrcrbhimeyaddga.supabase.co/functions/v1/'+(historical?'golf-datagolf-history?tour='+encodeURIComponent(tour==='alt'?'liv':tour):'golf-datagolf-schedule?tour='+encodeURIComponent(tour==='alt'?'liv':tour)+'&season='+encodeURIComponent(year))};
 }
+function savedWeatherLocation(e,tour){
+ const event=eventName(e);if(!event)return null;
+ const target=weatherNameParts(tour+':x:',{name:event}).eventNorm,found=new Map();
+ for(const [key,item] of Object.entries(WEATHER_LIBRARY)){
+  if(weatherBackupKey(key))continue;
+  const p=weatherNameParts(key,item);
+  if(p.tour===(tour==='alt'?'liv':tour)&&p.eventNorm===target&&p.location){
+   if(!found.has(p.location))found.set(p.location,p.venue);
+   else if(!p.coordinateLabel&&p.venue)found.set(p.location,p.venue);
+  }
+ }
+ if(found.size!==1)return null;
+ const [location,venue]=[...found][0];return {location,venue};
+}
 function weatherEventLocation(e){
  const course=e.course&&typeof e.course==='object'?e.course:{};
  const lat=first(e,['latitude','lat','course_latitude','course_lat','lat_course'])||first(course,['latitude','lat']);
@@ -392,10 +436,11 @@ el('dgEvent').onchange=()=>{
  if(el('dgEvent').value==='')return;
  const e=schedule[Number(el('dgEvent').value)];if(!e)return;
  const dates=historicalDates(e);
- el('dgLocation').value=weatherEventLocation(e)||'';
+ const suggested=e._archive&&!weatherEventLocation(e)?savedWeatherLocation(e,el('dgTour').value):null;
+ el('dgLocation').value=weatherEventLocation(e)||suggested?.location||'';
  el('dgRound1').value=dates.start;el('dgRound4').value=dates.end;
  if(dates.start&&dates.end)windowDates();else el('dgWindow').textContent='Enter verified first and final round dates manually.';
- if(e._archive)status('Historical archive edition. Verify the actual round dates and course address/coordinates before fetching. '+(!el('dgLocation').value?'This record lacks a course location. Enter it manually.':''));
+ if(e._archive)status('Historical archive edition. Verify the actual round dates and course address/coordinates before fetching. '+(suggested?'Suggested location from saved editions: '+suggested.location+'. Confirm this edition used the same venue.':!el('dgLocation').value?'This record lacks a course location. Enter it manually.':''));
 };
 for(const id of ['dgTour','dgSeason'])el(id).addEventListener('change',()=>{schedule=[];selectedHistoricalEvent=null;historyMatches=[];el('dgEvent').replaceChildren(new Option('Load tournaments first',''));el('dgBatch').hidden=true;el('dgHistoryResults').replaceChildren();el('dgLocation').value='';el('dgRound1').value='';el('dgRound4').value='';status('Click Load tournaments for this selection.');});
 el('dgDates').onclick=()=>{status('');windowDates()};
@@ -495,7 +540,7 @@ el('dgBatch').onclick=async()=>{
   const id=String(first(ev,['event_id','eventId'])||first(base,['event_id','eventId'])||normalizeEvent(eventName(base)));
   const key=tour+':'+id+':'+loc;
   const editionName=eventName(ev)+' · '+String(first(ev,['course','course_name','courseName','venue'])||first(base,['course','course_name','courseName','venue'])||loc);
-  const stored=weatherGroups[weatherIdentity(key,{name:editionName})]?.data?.[String(m.year)]||WEATHER_LIBRARY[key]?.data?.[String(m.year)];
+  const stored=weatherGroups[canonicalWeatherIdentity(key,{name:editionName},Object.entries(WEATHER_LIBRARY))]?.data?.[String(m.year)]||WEATHER_LIBRARY[key]?.data?.[String(m.year)];
   if(stored?.length>=100)continue;
   const start=addDays(sundayBefore(m.dates.start),-7),end=m.dates.end;
   const span=(Date.parse(end)-Date.parse(start))/86400000+1;

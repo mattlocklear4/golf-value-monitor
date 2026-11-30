@@ -724,7 +724,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  weatherPanel.innerHTML='<div class="panelhead"><h2>Historical Weather</h2></div><p class="note">Historical wind, gusts, direction and rainfall. API requests run through a local or Netlify server; keys are never included in the browser.</p><iframe title="Historical Weather Dashboard" scrolling="no" style="display:block;width:100%;height:620px;border:0;border-radius:12px;background:#08111e;overflow:hidden"></iframe>';
  panels.weather.appendChild(weatherPanel);
  const weatherFrame=weatherPanel.querySelector('iframe');
- const weatherURL='weather.html?v=20261130-archive10'+(WORKSPACE?'&workspace='+encodeURIComponent(WORKSPACE_ID)+'&tour='+encodeURIComponent(WORKSPACE_TOUR)+'&event='+encodeURIComponent(WORKSPACE.event_name)+'&course='+encodeURIComponent(WORKSPACE.course_name||''):'');
+ const weatherURL='weather.html?v=20261130-venue11'+(WORKSPACE?'&workspace='+encodeURIComponent(WORKSPACE_ID)+'&tour='+encodeURIComponent(WORKSPACE_TOUR)+'&event='+encodeURIComponent(WORKSPACE.event_name)+'&course='+encodeURIComponent(WORKSPACE.course_name||''):'');
  let weatherResizeObserver=null,weatherMutationObserver=null,weatherFitQueued=false;
  function fitWeatherFrame(){
   if(panels.weather.hidden||!weatherFrame.clientWidth)return;
@@ -759,7 +759,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  historyTablesPanel.innerHTML='<div class="panelhead"><h2>Tournament History Tables</h2></div><p class="note">Historical scoring and cached weather side by side. No additional weather API calls.</p><iframe title="Tournament History Tables" scrolling="no" style="display:block;width:100%;height:620px;border:0;border-radius:12px;background:#08111e;overflow:hidden"></iframe>';
  panels.historytables.appendChild(historyTablesPanel);
  const historyFrame=historyTablesPanel.querySelector('iframe');
- const historyURL='history-tables.html?v=20261128-winning-score1'+(WORKSPACE?'&workspace='+encodeURIComponent(WORKSPACE_ID):WORKSPACE_PILOT?'&pilot=1':'');
+ const historyURL='history-tables.html?v=20261130-venue11'+(WORKSPACE?'&workspace='+encodeURIComponent(WORKSPACE_ID):WORKSPACE_PILOT?'&pilot=1':'');
  let historyResizeObserver=null,historyMutationObserver=null,historyFitQueued=false;
  function fitHistoryFrame(){
   if(panels.historytables.hidden||!historyFrame.clientWidth)return;

@@ -22,3 +22,5 @@ eq(C.decide({dirty:true,revision:2,payload:initial},{revision:3,payload:{}},null
 const full=new Map(archive);full.set(2026,{rows:[]});const withHistory=B.collectBest({round:1,payload,archive:full,history:[],board:{rounds:{"1":{players:[{name:"Other",teeTime:"11:30"}]}}},bet:initial});
 eq(withHistory.partial,false);eq(withHistory.rows.every(x=>x.prop==="Fairways Hit"&&x.roi>0),true);eq(B.collectBest({round:1,payload,archive,history:[],board:{},bet:initial}).partial,true);eq(B.collectBest({round:2,payload,archive:full,history:[],board:{},bet:initial}).rows.length,0);
 console.log("Production cloud migration and Best Bets guards passed; "+checks+" assertions total.");
+
+const fs=require("node:fs"),root=fs.readFileSync(__dirname+"/../index.html","utf8"),app=fs.readFileSync(__dirname+"/app.js","utf8");eq(root.includes("host.moveBefore(betFrame"),false);eq(root.includes("panels.imports.after(accuracyImports)"),true);eq(app.includes("gvmAccuracySetMetric"),true);eq(app.includes("const remote=await C.readState"),true);console.log("Stable frame and independent odds-read guards passed");

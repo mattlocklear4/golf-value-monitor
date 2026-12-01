@@ -101,6 +101,7 @@ jobs:
       - name: Prepare production accuracy projections
         run: |
           node accuracy/accuracy.test.cjs
+          node accuracy/accuracy-probability.test.cjs
           node --check accuracy/app.js
           mkdir -p _site/accuracy
           cp accuracy/index.html accuracy/accuracy-math.js accuracy/app.js _site/accuracy/

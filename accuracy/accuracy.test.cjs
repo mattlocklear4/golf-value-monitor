@@ -1,0 +1,26 @@
+const assert=require("node:assert/strict"),M=require("./accuracy-math.js");const s={career:.5,recent:.1,tour:.6015,sd:2.3,threshold1:9,threshold2:20,wSmall:.05,wMedium:.1,wLarge:.15};const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9);
+for(const [n,t] of [[0,0],[1,.05],[8,.05],[9,.1],[19,.1],[20,.15]]){near(M.tournamentWeight(n,s),t);near(M.weights(n,s).reduce((a,b)=>a+b),1);}
+const st=[{n:100,avg:.7282},{n:30,avg:.7904},{n:8,avg:.9059},{n:0,avg:null}];const p=M.project(st,s,.78,14);near(p.weighted,.7282*.5+.7904*.45+.9059*.05);near(p.hits,14*p.weighted*.78/.6015);near(p.sd,2.3);assert.equal(M.project(st,s,null,14).hits,null);assert.equal(M.project(st,s,1,14).hits,14);assert.equal(M.project(st,s,1,14).capped,true);
+const missing=M.project([{n:100,avg:.6},{n:0,avg:null},{n:0,avg:null},{n:0,avg:null}],s,.6015,14);near(missing.hits,8.4);assert.equal(M.monthBefore("2024-08-31",6),"2024-02-29");
+const rows=[["1","James, Ben","2","Hero","232","Albany","2025-12-07",1,.7,.8],["1","James, Ben","2","Hero","232","Albany","2025-12-07",1,.7,.8],["1","James, Ben","3","Other","4","Other","2026-10-10",1,null,.6],["1","James, Ben","2","Hero","232","Albany","2026-12-06",1,.99,.99],["2","Other","3","Other","4","Other","2026-10-10",1,0,null]];
+const a=M.summarize(rows,[{name:"Ben James",dg_id:"1"}],"2026-12-03",{event:"Hero"},"fw")[0];assert.equal(a.stats[0].n,1);assert.equal(a.stats[1].n,0);assert.equal(a.stats[3].n,1);near(a.stats[0].avg,.7);
+const g=M.summarize(rows,[{name:"Ben James"}],"2026-12-03",{event:"Hero"},"gir")[0];assert.equal(g.stats[0].n,2);assert.equal(g.stats[2].n,1);near(g.stats[2].avg,.6);assert.equal(M.summarize(rows,[{name:"Other"}],"2026-12-03",null,"fw")[0].stats[0].avg,0);
+console.log("Accuracy projection weighting, dates, missing-data, caps, deduplication and field matching passed");
+for(const [input,n] of [["7:40 AM",460],["12:00 PM",720],["12:00 AM",0],["13:20",800],["8:03 AM*",483],["2026-12-04 08:20:00",500],["",null],["TBD",null],["24:00",null],["12:99",null],["2026-12-04T08:00:00Z",null]])assert.equal(M.teeMinutes(input),n);
+assert.equal(M.waveAssignment("11:29","11:30"),"AM");assert.equal(M.waveAssignment("11:30","11:30"),"PM");
+assert.equal(M.waveAssignment("11:30","12:00"),"AM");assert.equal(M.waveAssignment("","12:00"),"Unknown");
+assert.equal(M.waveAssignment("","12:00","PM"),"PM");assert.equal(M.waveAssignment("08:00","12:00","PM"),"PM");
+const waveCfg={pred:["70","72"],waves:[{enabled:true,cutoff:"11:30",am:"75",pm:"65"},{enabled:false,cutoff:"12:00",am:"80",pm:"60"}]};
+near(M.waveForecast(waveCfg,0,"11:29").forecast,.75);near(M.waveForecast(waveCfg,0,"11:30").forecast,.65);
+assert.equal(M.waveForecast(waveCfg,0,"").forecast,null);near(M.waveForecast(waveCfg,0,"","PM").forecast,.65);
+near(M.waveForecast(waveCfg,1,"").forecast,.72);assert.equal(M.waveForecast({...waveCfg,waves:[{...waveCfg.waves[0],pm:""}]},0,"13:00").forecast,null);
+near(M.forecastValue("0"),0);assert.equal(M.forecastValue(""),null);assert.equal(M.forecastValue("101"),null);
+assert.equal(M.teeLabel("13:20"),"1:20 PM");assert.equal(M.teeLabel("7:40 AM*"),"7:40 AM *");
+const am=M.project(st,s,M.waveForecast(waveCfg,0,"08:00").forecast,14),pm=M.project(st,s,M.waveForecast(waveCfg,0,"13:00").forecast,14);assert.ok(am.hits>pm.hits);
+console.log("Wave timing, cutoff, overrides, missing times, round mode and forecast tests passed");
+assert.equal(M.teeMinutes("10:51\u00a0AM"),651);
+assert.equal(M.teeMinutes("● 10:51 AM"),651);
+assert.equal(M.teeMinutes("12/03/2026 10:51 AM"),651);
+assert.equal(M.teeMinutes("2026-12-03, 10:51 AM"),651);
+assert.equal(M.teeMinutes("2026-12-03T10:51:00-05:00"),null);
+console.log("Additional local tee-time format tests passed");

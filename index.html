@@ -709,11 +709,11 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
   setup:[findHeading('Round & scoring model'),findHeading('Tournament scoring standard deviations'),sections.find(el=>el.id==='qualityPanel')],
   imports:[findHeading('Round Score sportsbook odds import')],
   cloud:[sections.find(el=>el.id==='cloudPanel')],
-  bestbets:[],bob:[],bogey:[],pars:[],modelbuilder:[],history:[],historytables:[],weather:[],live:[]
+  bestbets:[],bob:[],bogey:[],pars:[],modelbuilder:[],history:[],historytables:[],weather:[],live:[],fairways:[],gir:[]
  };
  const nav=document.createElement('nav');nav.className='gvm-tabs';nav.setAttribute('aria-label','Dashboard sections');
  const panels={};const buttons={};
- const labels={live:'Live Tournament',bestbets:'Best Bets',board:'Round Score Board',bob:'BoB Board',bogey:'Bogey+ Board',pars:'Pars Board',modelbuilder:'BoB/Bogey+ Model Builder',history:'Tournament History',historytables:'Tournament History Tables',weather:'Historical Weather',setup:'Player Scoring Input',imports:'Sportsbook Odds Import',cloud:'Cloud & Backup'};
+ const labels={live:'Live Tournament',bestbets:'Best Bets',board:'Round Score Board',bob:'BoB Board',bogey:'Bogey+ Board',pars:'Pars Board',modelbuilder:'BoB/Bogey+ Model Builder',...(WORKSPACE_TOUR==='pga'&&!CLOUD_READ_ONLY_PREVIEW&&!location.pathname.includes('preview')?{fairways:'Fairways Hit Projections',gir:'GIR Projections'}:{}),history:'Tournament History',historytables:'Tournament History Tables',weather:'Historical Weather',setup:'Player Scoring Input',imports:'Sportsbook Odds Import',cloud:'Cloud & Backup'};
  for(const key of Object.keys(labels)){
   const btn=document.createElement('button');btn.type='button';btn.className='gvm-tab';btn.textContent=labels[key];btn.id='gvm-tab-'+key;btn.setAttribute('role','tab');btn.setAttribute('aria-controls','gvm-panel-'+key);
   const panel=document.createElement('section');panel.id='gvm-panel-'+key;panel.className='gvm-tab-panel';panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',btn.id);
@@ -993,8 +993,12 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  $('bobImport').onclick=()=>importCountProp('bob','BoB',bobOdds,bobRender);
  $('bobClear').onclick=()=>{const b=$('bobBook').value;if(confirm('Clear '+b+' BoB odds for Round '+current+'?')){bobOdds()[b]={};persist();bobRender();}};
 
+ let accuracyFrame=null,accuracyMetric='fw',accuracyObserver=null;
+ function fitAccuracy(){if(!accuracyFrame||panels.fairways.hidden||!accuracyFrame.clientWidth)return;try{const d=accuracyFrame.contentDocument,main=d?.querySelector('main');if(!main)return;d.documentElement.style.overflowY='hidden';d.body.style.overflowY='hidden';const rect=main.getBoundingClientRect();accuracyFrame.style.height=Math.max(300,Math.ceil(Math.max(rect.bottom,rect.top+main.scrollHeight)+12))+'px';}catch{}}
+ function openAccuracy(key){accuracyMetric=key==='gir'?'gir':'fw';if(!accuracyFrame){accuracyFrame=document.createElement('iframe');accuracyFrame.title='PGA accuracy projections';accuracyFrame.setAttribute('scrolling','no');accuracyFrame.style.cssText='display:block;width:100%;height:620px;border:0;overflow:hidden';accuracyFrame.addEventListener('load',()=>{try{accuracyObserver?.disconnect();const main=accuracyFrame.contentDocument.querySelector('main');if(main&&typeof ResizeObserver==='function'){accuracyObserver=new ResizeObserver(fitAccuracy);accuracyObserver.observe(main);}accuracyFrame.contentWindow.gvmAccuracyMetric?.(accuracyMetric);fitAccuracy();}catch{}});accuracyFrame.src='accuracy/?v=production1&workspace='+encodeURIComponent(WORKSPACE_ID)+'&metric='+accuracyMetric;panels.fairways.appendChild(accuracyFrame);window.addEventListener('resize',fitAccuracy);}else{try{accuracyFrame.contentWindow.gvmAccuracyMetric?.(accuracyMetric);accuracyFrame.contentWindow.gvmAccuracyRefresh?.();}catch{}requestAnimationFrame(fitAccuracy);}}
  const choose=(key)=>{
-  for(const k of Object.keys(labels)){const active=k===key;panels[k].hidden=!active;buttons[k].setAttribute('aria-selected',String(active));buttons[k].tabIndex=active?0:-1;}
+  for(const k of Object.keys(labels)){const active=k===key;panels[k].hidden=!(active||(key==='gir'&&k==='fairways'));if(k==='gir')panels[k].hidden=true;buttons[k].setAttribute('aria-selected',String(active));buttons[k].tabIndex=active?0:-1;}
+  if(key==='fairways'||key==='gir')openAccuracy(key);
   if(key==='bestbets')renderBestBets();
   if(key==='live'){if(!liveFrame.hasAttribute('src'))liveFrame.src=liveFrame.dataset.src+'?v=holeodds7';else requestAnimationFrame(fitLiveFrame);}
   if(key==='weather'){if(!weatherFrame.hasAttribute('src'))weatherFrame.src=weatherURL;else scheduleWeatherFit();}

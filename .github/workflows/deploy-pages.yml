@@ -112,6 +112,14 @@ jobs:
           mkdir -p _site/accuracy-bets-preview
           cp accuracy-bets-preview/index.html accuracy-bets-preview/board-core.js accuracy-bets-preview/app.js _site/accuracy-bets-preview/
           cp accuracy/accuracy-math.js accuracy/accuracy-probability.js _site/accuracy-bets-preview/
+      - name: Prepare production fairways and GIR sportsbook boards
+        run: |
+          node accuracy-bets/board.test.cjs
+          node --check accuracy-bets/app.js
+          node --check accuracy-bets/cloud.js
+          mkdir -p _site/accuracy-bets
+          cp accuracy-bets/index.html accuracy-bets/board-core.js accuracy-bets/cloud.js accuracy-bets/app.js _site/accuracy-bets/
+          cp accuracy/accuracy-math.js accuracy/accuracy-probability.js _site/accuracy-bets/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

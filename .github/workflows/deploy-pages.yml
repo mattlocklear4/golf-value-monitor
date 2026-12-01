@@ -92,6 +92,12 @@ jobs:
           JS
           mkdir -p _site/live-tournament
           cp live-tournament/index.html live-tournament/live-preview.js live-tournament/live-tournament-math.js _site/live-tournament/
+      - name: Prepare isolated accuracy projection preview
+        run: |
+          node accuracy-preview/accuracy.test.cjs
+          node --check accuracy-preview/app.js
+          mkdir -p _site/accuracy-preview
+          cp accuracy-preview/index.html accuracy-preview/accuracy-math.js accuracy-preview/app.js _site/accuracy-preview/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

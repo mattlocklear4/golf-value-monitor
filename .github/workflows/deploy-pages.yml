@@ -105,6 +105,13 @@ jobs:
           node --check accuracy/app.js
           mkdir -p _site/accuracy
           cp accuracy/index.html accuracy/accuracy-math.js accuracy/app.js _site/accuracy/
+      - name: Prepare isolated fairways and GIR bet-board preview
+        run: |
+          node accuracy-bets-preview/board.test.cjs
+          node --check accuracy-bets-preview/app.js
+          mkdir -p _site/accuracy-bets-preview
+          cp accuracy-bets-preview/index.html accuracy-bets-preview/board-core.js accuracy-bets-preview/app.js _site/accuracy-bets-preview/
+          cp accuracy/accuracy-math.js accuracy/accuracy-probability.js _site/accuracy-bets-preview/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,0 +1,17 @@
+const assert=require("node:assert/strict"),B=require("./board-core.js"),P=require("../accuracy/accuracy-probability.js");
+let checks=0;const eq=(a,b)=>{checks++;assert.equal(a,b)},near=(a,b)=>{checks++;assert.ok(Math.abs(a-b)<1e-9,a+" != "+b)};
+const parsed=B.parseTSV("Player Name\tLine\tOver Odds\tUnder Odds\nJames, Ben\t9.5\t+110\t-140\nOther Player\t8\tEVEN\t—\nBad\t9.25\t-110\t-110\nNo odds\tNo Line\t\t",13);
+eq(parsed.valid,2);eq(parsed.errors.length,1);eq(parsed.records["ben james"].over,110);eq(parsed.records["other player"].under,null);eq(parsed.records["other player"].over,100);
+const store={};eq(B.replaceBook(store,"fw",1,"DraftKings",parsed,"date"),true);eq(B.replaceBook(store,"gir",2,"FanDuel",parsed,"date"),true);
+const dupe=B.parseTSV("Ben James\t9.5\t-110\t-110\nJames, Ben\t8.5\t-110\t-110",13);eq(dupe.duplicates.length,1);eq(B.replaceBook(store,"fw",1,"DraftKings",dupe,"date"),false);eq(store.fw[1].DraftKings.records["ben james"].line,9.5);
+eq(B.replaceBook(store,"fw",1,"DraftKings",B.parseTSV("",13),"date"),false);
+const rows=B.makeRows([{name:"Ben James",hits:9.44,tee:"10:00",wave:"AM"}],store.fw[1]);eq(rows.length,2);eq(rows[1].pending,true);const q=B.price(rows[0],rows[0].offers.DraftKings,13,B.defaults("fw"));eq(q.distribution.model,"binomial");near(q.over.win,P.quote({n:13,mean:9.44,line:9.5,model:"binomial"}).over.win);
+eq(B.price(rows[1],rows[1].offers.DraftKings,13,B.defaults("fw")).status,"pending");eq(B.price({...rows[0],hits:13},rows[0].offers.DraftKings,13,B.defaults("fw")).status,"review");eq(B.price({...rows[0],capped:true},rows[0].offers.DraftKings,13,B.defaults("fw")).status,"review");
+eq(B.price({hits:12.6},{line:13,over:100,under:-110},18,B.defaults("gir")).distribution.requestedSd,2.15);const whole=B.price({hits:12.6},{line:13,over:100,under:-110},18,B.defaults("gir"));near(whole.over.win+whole.under.win+whole.push,1);near(whole.over.market.roi,whole.over.win-whole.under.win);
+eq(B.makeRows([{name:"Ben James"},{name:"James, Ben"}],store.fw[1])[0].ambiguous,true);
+const s={career:50,recent:10,sd:2.3,tour:60.15,op:13,wSmall:5,threshold1:9,wMedium:10,threshold2:20,wLarge:15,pred:["","","",""],waves:[{enabled:true,cutoff:"11:30",am:"75",pm:"65",overrides:{}},{enabled:false},{enabled:false},{enabled:false}]};
+const payload={settings:{fw:s,gir:{...s,op:14,tour:66}},common:{from:2025,to:2026,cutoff:"2026-12-03",event:"Hero"},players:[{name:"Ben James",dg_id:"1",teeTimes:{1:"11:29"}},{name:"Other",dg_id:"2"},{name:"Missing",dg_id:"3"}]};
+const archive=new Map([[2025,{rows:[["1","James, Ben","2","Hero","232","Albany","2025-12-07",1,.7,.8],["2","Other","2","Hero","232","Albany","2025-12-07",1,.7,.8],["3","Missing","2","Hero","232","Albany","2025-12-07",1,.7,.8],["1","James, Ben","2","Hero","232","Albany","2026-12-06",1,.99,.99]]}]]);
+const b=B.buildProjections({metric:"fw",round:1,payload,archive,board:{rounds:{"1":{players:[{name:"Other",teeTime:"11:30"}]}}}});eq(b.n,13);eq(b.missing[0],2026);eq(b.rows[0].wave,"AM");eq(b.rows[1].wave,"PM");eq(b.rows[2].hits,null);near(b.rows[0].hits,13*.7*75/60.15);near(b.rows[1].hits,13*.7*65/60.15);eq(b.rows[0].stats[0].n,1);eq(B.buildProjections({metric:"gir",round:1,payload,archive}).n,18);
+eq(B.defaults("fw").model,"binomial");eq(B.defaults("gir").sd,2.15);eq(B.parseTSV("A\t13.5\t-110\t-110",13).valid,0);
+console.log("Phase 3 preview: "+checks+" board assertions passed");

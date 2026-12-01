@@ -17,5 +17,24 @@ function summarize(rows,players,cutoff,criteria,metric){
  for(const r of rows){if(!Array.isArray(r)||!r[6]||r[6]>=cutoff||!valid(r[ix]))continue;const key=[r[0],r[2],r[6].slice(0,4),r[7]].join("|");if(seen.has(key))continue;seen.add(key);if(!byId.has(r[0]))byId.set(r[0],[]);byId.get(r[0]).push(r);const n=norm(display(r[1]));if(!byName.has(n))byName.set(n,new Set());byName.get(n).add(r[0]);}
  return players.map(p=>{const ids=byName.get(norm(display(p.name))),id=p.dg_id?String(p.dg_id):ids?.size===1?[...ids][0]:null,rs=byId.get(id)||[],buckets=[rs,rs.filter(r=>r[6]>=lo6),rs.filter(r=>r[6]>=lo2),rs.filter(r=>historyMatch(r,criteria))];return {name:p.name,dg_id:id||"",stats:buckets.map(b=>({n:b.length,avg:b.length?b.reduce((s,r)=>s+r[ix],0)/b.length:null}))};});
 }
-const api={norm,display,valid,monthBefore,tournamentWeight,weights,project,historyMatch,summarize};if(typeof module!=="undefined")module.exports=api;else root.AccuracyMath=api;
+// Tee times are course-local wall-clock values, never converted using browser timezone.
+// A zoned timestamp cannot be interpreted safely without a verified course timezone.
+function teeMinutes(value){
+ const raw=String(value??"").trim().replace(/\s*\*$/,"").trim();
+ const match=raw.match(/^(?:\d{4}-\d{2}-\d{2}[T ])?(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]\.?m\.?)?$/i);
+ if(!match)return null;
+ let h=Number(match[1]),min=Number(match[2]);const suffix=match[3]?.toLowerCase()[0];
+ if(min>59||h>23||(suffix&&(h<1||h>12)))return null;
+ if(suffix)h=h%12+(suffix==="p"?12:0);
+ return 60*h+min;
+}
+function teeLabel(value){const n=teeMinutes(value);if(n===null)return "—";const h=Math.floor(n/60);return (h%12||12)+":"+String(n%60).padStart(2,"0")+(h>=12?" PM":" AM")+(String(value).trim().endsWith("*")?" *":"");}
+function waveAssignment(tee,cutoff,override){if(override==="AM"||override==="PM")return override;const time=teeMinutes(tee),boundary=teeMinutes(cutoff);return time===null||boundary===null?"Unknown":time<boundary?"AM":"PM";}
+function forecastValue(v){return v==null||String(v).trim()===""||!valid(Number(v)/100)?null:Number(v)/100;}
+function waveForecast(settings,round,tee,override){
+ const split=settings.waves?.[round]||{},wave=waveAssignment(tee,split.cutoff||"12:00",override);
+ if(!split.enabled)return {wave,forecast:forecastValue(settings.pred?.[round]),source:"Overall"};
+ return {wave,forecast:wave==="AM"?forecastValue(split.am):wave==="PM"?forecastValue(split.pm):null,source:wave==="Unknown"?"Missing tee time":wave};
+}
+const api={norm,display,valid,monthBefore,tournamentWeight,weights,project,historyMatch,summarize,teeMinutes,teeLabel,waveAssignment,forecastValue,waveForecast};if(typeof module!=="undefined")module.exports=api;else root.AccuracyMath=api;
 })(globalThis);

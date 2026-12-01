@@ -6,3 +6,15 @@ const rows=[["1","James, Ben","2","Hero","232","Albany","2025-12-07",1,.7,.8],["
 const a=M.summarize(rows,[{name:"Ben James",dg_id:"1"}],"2026-12-03",{event:"Hero"},"fw")[0];assert.equal(a.stats[0].n,1);assert.equal(a.stats[1].n,0);assert.equal(a.stats[3].n,1);near(a.stats[0].avg,.7);
 const g=M.summarize(rows,[{name:"Ben James"}],"2026-12-03",{event:"Hero"},"gir")[0];assert.equal(g.stats[0].n,2);assert.equal(g.stats[2].n,1);near(g.stats[2].avg,.6);assert.equal(M.summarize(rows,[{name:"Other"}],"2026-12-03",null,"fw")[0].stats[0].avg,0);
 console.log("Accuracy projection weighting, dates, missing-data, caps, deduplication and field matching passed");
+for(const [input,n] of [["7:40 AM",460],["12:00 PM",720],["12:00 AM",0],["13:20",800],["8:03 AM*",483],["2026-12-04 08:20:00",500],["",null],["TBD",null],["24:00",null],["12:99",null],["2026-12-04T08:00:00Z",null]])assert.equal(M.teeMinutes(input),n);
+assert.equal(M.waveAssignment("11:29","11:30"),"AM");assert.equal(M.waveAssignment("11:30","11:30"),"PM");
+assert.equal(M.waveAssignment("11:30","12:00"),"AM");assert.equal(M.waveAssignment("","12:00"),"Unknown");
+assert.equal(M.waveAssignment("","12:00","PM"),"PM");assert.equal(M.waveAssignment("08:00","12:00","PM"),"PM");
+const waveCfg={pred:["70","72"],waves:[{enabled:true,cutoff:"11:30",am:"75",pm:"65"},{enabled:false,cutoff:"12:00",am:"80",pm:"60"}]};
+near(M.waveForecast(waveCfg,0,"11:29").forecast,.75);near(M.waveForecast(waveCfg,0,"11:30").forecast,.65);
+assert.equal(M.waveForecast(waveCfg,0,"").forecast,null);near(M.waveForecast(waveCfg,0,"","PM").forecast,.65);
+near(M.waveForecast(waveCfg,1,"").forecast,.72);assert.equal(M.waveForecast({...waveCfg,waves:[{...waveCfg.waves[0],pm:""}]},0,"13:00").forecast,null);
+near(M.forecastValue("0"),0);assert.equal(M.forecastValue(""),null);assert.equal(M.forecastValue("101"),null);
+assert.equal(M.teeLabel("13:20"),"1:20 PM");assert.equal(M.teeLabel("7:40 AM*"),"7:40 AM *");
+const am=M.project(st,s,M.waveForecast(waveCfg,0,"08:00").forecast,14),pm=M.project(st,s,M.waveForecast(waveCfg,0,"13:00").forecast,14);assert.ok(am.hits>pm.hits);
+console.log("Wave timing, cutoff, overrides, missing times, round mode and forecast tests passed");

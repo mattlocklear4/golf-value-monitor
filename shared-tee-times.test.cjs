@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const html=fs.readFileSync(__dirname+'/index.html','utf8');
+const take=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);if(i<0||j<0)throw Error('Missing '+a);return html.slice(i,j);};
+const ctx=vm.createContext({});
+vm.runInContext("let current='1';const aliases={'benjamin james':'ben james','jordan smith':'jordan l smith'};const BOOKS=['DraftKings','FanDuel','Caesars','Fanatics'];"+take('const clean=','const aliases=')+take('function parseTeeTime(','function moneyOdds(')+"\nthis.api={parseTeeTime,validatedTeeField,overlayFieldTimes,propBoardPlayers,roundScorePlayers,set:(f,r)=>{sharedTeeField=f;current=r}};",ctx);
+const M=ctx.api,meta={tour:'pga',event_name:'Hero World Challenge',event_year:2026},payload={fieldMeta:{event:'Hero World Challenge',start_date:'2026-12-03',tour:'pga'},players:[{name:'Akshay Bhatia',dg_id:1,teeTimes:{1:'2026-12-03 10:51',2:'12:25'},startHoles:{2:10}},{name:'James, Benjamin',dg_id:2,teeTimes:{1:'11:02 AM'}},{name:'Michael Brennan',dg_id:3,teeTimes:{1:'2026-12-03 11:02'}}]};
+const field=M.validatedTeeField(payload,meta);assert.equal(field.length,3);
+assert.equal(M.validatedTeeField(payload,{...meta,event_year:2025}),null);assert.equal(M.validatedTeeField(payload,{...meta,event_name:'Other Event'}),null);assert.equal(M.validatedTeeField(payload,{...meta,tour:'euro'}),null);assert.equal(M.validatedTeeField({...payload,fieldMeta:null},meta),null);
+assert.equal(M.parseTeeTime('2026-12-03 10:51').minutes,651);assert.equal(M.parseTeeTime('12:25').label,'12:25 PM');assert.equal(M.parseTeeTime('12:00 AM').minutes,0);assert.equal(M.parseTeeTime('13:20 *').label,'1:20 PM *');assert.equal(M.parseTeeTime('2026-12-03T10:51:00Z').minutes,null);assert.equal(M.parseTeeTime('25:00').minutes,null);
+const d={players:[{name:'Akshay Bhatia',dg:40,teeTime:'8:00 AM'},{name:'Ben James',dg:42},{name:'Other',dg:38,teeTime:'9:00 AM'}],books:{}};
+const original=JSON.stringify(d);M.set(field,'1');let rows=M.roundScorePlayers(d);assert.equal(rows[0].teeTime,'10:51 AM');assert.equal(rows[0].teeTimeSource,'DataGolf field');assert.equal(rows[1].teeTime,'11:02 AM');assert.equal(rows[2].teeTime,'9:00 AM');assert.equal(rows[2].teeTimeSource,'Saved round CSV');assert.equal(JSON.stringify(d),original);
+const manual={players:[],scoringSource:'manual',manualScoring:{par:72,players:[{name:'Michael Brennan',manualStrokes:68,manualToPar:-4,finalPrediction:1}]},books:{}};rows=M.propBoardPlayers(manual,{});assert.equal(rows[0].teeTime,'11:02 AM');assert.equal(rows[0].manualStrokes,68);
+rows=M.propBoardPlayers({players:[]},{DraftKings:{'Akshay Bhatia':{line:68.5}}});assert.equal(rows[0].teeTime,'10:51 AM');assert.equal(rows[0].oddsOnly,true);
+M.set(field,'2');rows=M.propBoardPlayers(d,{});assert.equal(rows[0].teeTime,'12:25 PM *');assert.equal(rows[1].teeTime,undefined);assert.equal(rows[2].teeTime,'9:00 AM');
+const duplicate=[...field,{name:'Akshay Bhatia',dg_id:5,teeTimes:{1:'12:00'}}];assert.equal(M.overlayFieldTimes([{name:'Akshay Bhatia'}],1,duplicate)[0].teeTime,undefined);assert.equal(M.overlayFieldTimes([{name:'Akshay Bhatia',dg_id:1}],1,duplicate)[0].teeTime,'10:51 AM');
+assert.match(html,/select\('payload,revision'\)\.eq\('user_id',owner\)\.eq\('workspace_id',WORKSPACE_ID\)/);assert.match(html,/gvm-accuracy-field-synced/);
+console.log('Shared tee-time parsing, workspace and round isolation, name aliases, manual/CSV/odds-only players, hole 10 and non-mutating overlays passed.');

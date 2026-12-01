@@ -22,6 +22,7 @@ jobs:
         run: |
           node odds-import.test.cjs
           node manual-scoring.test.cjs
+          node shared-tee-times.test.cjs
           node workspace-sync.test.cjs
           node weather-library.test.cjs
           node weather-finder.test.cjs

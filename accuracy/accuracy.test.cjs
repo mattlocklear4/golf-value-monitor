@@ -24,3 +24,5 @@ assert.equal(M.teeMinutes("12/03/2026 10:51 AM"),651);
 assert.equal(M.teeMinutes("2026-12-03, 10:51 AM"),651);
 assert.equal(M.teeMinutes("2026-12-03T10:51:00-05:00"),null);
 console.log("Additional local tee-time format tests passed");
+const fs=require("node:fs"),app=fs.readFileSync(__dirname+"/app.js","utf8"),html=fs.readFileSync(__dirname+"/index.html","utf8");
+assert.ok(app.includes('eq("revision",revision)'));assert.ok(app.includes("setConflict(remote"));assert.ok(app.includes("previewKey()"));assert.ok(app.includes("ignoreDuplicates:!replace"));assert.ok(app.includes("pendingArchive.has(y)"));assert.ok(app.includes("if(archiveSyncing||busy||!owner)return"));assert.ok(!app.includes("function activateDemo"));assert.ok(!html.includes("Load example"));assert.ok(html.includes('id="workspaceControls" disabled'));assert.ok(app.includes('$("workspaceControls").disabled=false'));console.log("Production integration guards passed");

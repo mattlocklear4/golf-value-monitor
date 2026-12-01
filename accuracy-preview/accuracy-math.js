@@ -20,8 +20,8 @@ function summarize(rows,players,cutoff,criteria,metric){
 // Tee times are course-local wall-clock values, never converted using browser timezone.
 // A zoned timestamp cannot be interpreted safely without a verified course timezone.
 function teeMinutes(value){
- const raw=String(value??"").trim().replace(/\s*\*$/,"").trim();
- const match=raw.match(/^(?:\d{4}-\d{2}-\d{2}[T ])?(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]\.?m\.?)?$/i);
+ const raw=String(value??"").trim().replace(/[\u00a0\u202f]/g," ").replace(/^\s*(?:[●•]\s*)/,"").replace(/\s*\*$/,"").trim().replace(/^(?:\d{1,2}\/\d{1,2}\/\d{4})[ ,]+/,"");
+ const match=raw.match(/^(?:\d{4}-\d{2}-\d{2}[T ,]+)?(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]\.?m\.?)?$/i);
  if(!match)return null;
  let h=Number(match[1]),min=Number(match[2]);const suffix=match[3]?.toLowerCase()[0];
  if(min>59||h>23||(suffix&&(h<1||h>12)))return null;

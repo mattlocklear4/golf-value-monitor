@@ -18,3 +18,9 @@ near(M.forecastValue("0"),0);assert.equal(M.forecastValue(""),null);assert.equal
 assert.equal(M.teeLabel("13:20"),"1:20 PM");assert.equal(M.teeLabel("7:40 AM*"),"7:40 AM *");
 const am=M.project(st,s,M.waveForecast(waveCfg,0,"08:00").forecast,14),pm=M.project(st,s,M.waveForecast(waveCfg,0,"13:00").forecast,14);assert.ok(am.hits>pm.hits);
 console.log("Wave timing, cutoff, overrides, missing times, round mode and forecast tests passed");
+assert.equal(M.teeMinutes("10:51\u00a0AM"),651);
+assert.equal(M.teeMinutes("● 10:51 AM"),651);
+assert.equal(M.teeMinutes("12/03/2026 10:51 AM"),651);
+assert.equal(M.teeMinutes("2026-12-03, 10:51 AM"),651);
+assert.equal(M.teeMinutes("2026-12-03T10:51:00-05:00"),null);
+console.log("Additional local tee-time format tests passed");

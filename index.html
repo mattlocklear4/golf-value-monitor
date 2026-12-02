@@ -364,9 +364,17 @@ function parsePropOdds(text,players){
  return {fresh,ok,miss,bad,preProjection};
 }
 function propImportMessage(book,label,r){return (r.ok?book+': '+r.ok+' '+label+' odds imported for Round '+current+(r.preProjection?' · saved before projections; fair odds and ROI pending':r.miss.length?' · '+(r.ok-r.miss.length)+' matched · '+r.miss.length+' saved pending field match (selected book replaced)':' (board replaced)'):'No valid odds rows; existing odds preserved.')+(r.miss.length?' · Pending names: '+r.miss.slice(0,10).join(', '):'')+(r.bad.length?' · Invalid rows: '+r.bad.join(', '):'');}
+function confirmOddsReplacement(book,label,round,existing,incoming,invalid=0){
+ if(!existing)return true;
+ return confirm(book+' already has '+existing+' saved '+label+' lines for Round '+round+'.\n\nReplace ALL of those lines with '+incoming+' new valid lines? Players omitted from this import will be removed.'+(invalid?'\n'+invalid+' invalid rows will be skipped.':'')+'\n\nCancel keeps the existing odds unchanged.');
+}
+function bindOddsBookChange(bookId,pasteId,statusId){
+ const book=$(bookId),paste=$(pasteId),status=$(statusId);
+ book.addEventListener('change',()=>{paste.value='';status.textContent='';});
+}
 function importCountProp(prefix,label,store,renderProp){
  const status=$(prefix+'ImportMsg'),book=$(prefix+'Book').value;
- try{const r=parsePropOdds($(prefix+'Paste').value,activePlayers(roundData()));if(r.ok){store()[book]=r.fresh;persist();renderProp();}unmatchedByRound[current]??={};unmatchedByRound[current][label+' / '+book]=r.miss;updateQuality();status.textContent=propImportMessage(book,label,r);}
+ try{const r=parsePropOdds($(prefix+'Paste').value,activePlayers(roundData()));if(r.ok){const books=store();if(!confirmOddsReplacement(book,label,current,Object.keys(books[book]||{}).length,r.ok,r.bad.length)){status.textContent='Import cancelled. Existing odds kept.';return;}books[book]=r.fresh;persist();renderProp();}unmatchedByRound[current]??={};unmatchedByRound[current][label+' / '+book]=r.miss;updateQuality();status.textContent=propImportMessage(book,label,r);}
  catch(e){status.textContent=label+' import error: '+(e.message||String(e));}
 }
 
@@ -541,8 +549,12 @@ $('resetModel').onclick=()=>{let d=roundData();d.par=71;d.field=-1.30;persist();
 function csvParse(s){let out=[],row=[],val='',q=false;for(let i=0;i<s.length;i++){let c=s[i];if(q){if(c==='"'&&s[i+1]==='"'){val+='"';i++;}else if(c==='"')q=false;else val+=c;}else if(c==='"')q=true;else if(c===','){row.push(val);val='';}else if(c==='\n'){row.push(val.replace(/\r$/,''));out.push(row);row=[];val='';}else val+=c;}if(val.length||row.length){row.push(val.replace(/\r$/,''));out.push(row);}return out;}
 $('dgfile').onchange=async e=>{let file=e.target.files[0];if(!file)return;const uploadRound=current;let rows=csvParse((await file.text()).replace(/^\uFEFF/,''));if(current!==uploadRound){$('dgstatus').textContent='Round changed during upload; select the intended round and upload again.';e.target.value='';return;}let head=rows.shift()?.map(s=>s.trim().toLowerCase());let ni=head?.indexOf('dk_name'),vi=head?.indexOf(current==='4'?'scoring_points':'total_points'),ti=head?.indexOf('r'+current+'_tee_time');if(ti<0)ti=head?.findIndex(h=>h.includes('tee_time'));if(ti<0)ti=5;if(ni<0||vi<0){$('dgstatus').textContent='Upload failed: missing dk_name or required '+(current==='4'?'scoring_points':'total_points')+' column.';return;}let found=new Set(),fresh=[],bad=0,dupe=0;for(let r of rows){let name=(r[ni]||'').trim(),dg=Number(r[vi]);if(!name||!r[vi]?.trim()||!Number.isFinite(dg)){bad++;continue;}let k=clean(name);if(found.has(k)){dupe++;continue;}found.add(k);let a=aliases[k]||k,st=sdLookup[a]||sdLookup[k]||{};fresh.push({name,dg,teeTime:(r[ti]||'').trim(),sd:st.sd??null,n:st.n??null});}if(!fresh.length){$('dgstatus').textContent='Upload failed: no valid player projections.';return;}let d=roundData();d.players=fresh;d.uploaded=file.name+' · '+new Date().toLocaleString();const keepEarly=String(current)==='1'&&!!d.manualScoring;if(current==='1')d.scoringSource='dg';const cleanup=keepEarly?{removed:0}:reconcileRoundOdds(state,current,fresh);persist();updateControls();updateSdStatus();$('dgstatus').textContent+=' · '+bad+' invalid rows · '+dupe+' duplicates skipped · '+(keepEarly?'DataGolf selected; manual projections and early odds retained':cleanup.removed+' outside-field sportsbook entries removed across all props');e.target.value='';};
 $('pruneRoundOdds').onclick=()=>{const d=roundData(),n=countOutsideRoundField(state,current,d.players);if(scoringSource(d)==='manual'||!d.players.length||!n)return;if(!confirm('Remove '+n+' sportsbook entries outside the loaded Round '+current+' field in '+workspaceLabel(WORKSPACE)+'? Matching odds and other rounds will be kept.'))return;const result=reconcileRoundOdds(state,current,d.players);persist();updateControls();$('dgstatus').textContent+=' · '+result.removed+' outside-field sportsbook entries removed';};
-$('import').onclick=()=>{const d=roundData(),book=$('importBook').value,r=parsePropOdds($('paste').value,activePlayers(d));unmatchedByRound[current]??={};unmatchedByRound[current][book]=r.miss;if(r.ok){d.books??={};d.bookUpdated??={};d.books[book]=r.fresh;d.bookUpdated[book]=new Date().toISOString();persist();render();}updateQuality();$('importMsg').textContent=propImportMessage(book,'Round Score',r);};
-$('clipboard').onclick=async()=>{try{$('paste').value=await navigator.clipboard.readText();$('importMsg').textContent='Clipboard pasted. Review and click Import selected book’s TSV.';}catch(e){$('importMsg').textContent='Clipboard permission unavailable. Use Ctrl+V in the box instead.';}};
+let clipboardImportEpoch=0;
+bindOddsBookChange('importBook','paste','importMsg');
+$('importBook').addEventListener('change',()=>{clipboardImportEpoch++;});
+$('round').addEventListener('change',()=>{clipboardImportEpoch++;});
+$('import').onclick=()=>{const d=roundData(),book=$('importBook').value,r=parsePropOdds($('paste').value,activePlayers(d));if(r.ok&&!confirmOddsReplacement(book,'Round Score',current,Object.keys(d.books?.[book]||{}).length,r.ok,r.bad.length)){$('importMsg').textContent='Import cancelled. Existing odds kept.';return;}unmatchedByRound[current]??={};unmatchedByRound[current][book]=r.miss;if(r.ok){d.books??={};d.bookUpdated??={};d.books[book]=r.fresh;d.bookUpdated[book]=new Date().toISOString();persist();render();}updateQuality();$('importMsg').textContent=propImportMessage(book,'Round Score',r);};
+$('clipboard').onclick=async()=>{const epoch=++clipboardImportEpoch,book=$('importBook').value,round=current;try{const pasted=await navigator.clipboard.readText();if(epoch!==clipboardImportEpoch||book!==$('importBook').value||round!==current)return;$('paste').value=pasted;$('importMsg').textContent='Clipboard pasted. Review and click Import selected book’s TSV.';}catch(e){if(epoch===clipboardImportEpoch&&book===$('importBook').value&&round===current)$('importMsg').textContent='Clipboard permission unavailable. Use Ctrl+V in the box instead.';}};
 $('clear').onclick=()=>{let book=$('importBook').value;if(confirm('Clear '+book+' odds for Round '+current+'?')){let d=roundData();d.books??={};d.books[book]={};if(d.bookUpdated)delete d.bookUpdated[book];persist();render();}};
 $('export').onclick=()=>{if($('screen').value==='board'){exportBoard();return;}let d=roundData(),head=['Player','Side','Sportsbook','Line','Book Odds','Fair Odds','Model Probability','Probability Edge','Expected ROI','Projected Strokes','To Par','StDev','StDev Source','DG Fantasy Points','Projection Source'];let lines=[head,...rowsForScreen().map(o=>[o.p.name,o.side,o.book,o.line??'',o.od??'',o.fair,o.pr??'',o.edge??'',o.roi??'',o.mu,o.mu-scoringPar(d),getSd(o.p).sd,getSd(o.p).source,scoringSource(d)==='dg'?o.p.dg:'',scoringSourceLabel(d)])].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');let url=URL.createObjectURL(new Blob([lines],{type:'text/csv'})),a=document.createElement('a');a.href=url;a.download='golf-player-prop-board-round-'+current+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),500);};
 
@@ -1078,12 +1090,14 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  $('round').addEventListener('change',()=>{$('bogeyRound').value=$('round').value;});
  for(const id of ['bogeySearch','bogeySort','bogeyPositive'])$(id).addEventListener('input',bogeyRender);
  $('bogeyDirection').onclick=()=>{const b=$('bogeyDirection');b.dataset.dir=String(-Number(b.dataset.dir));b.textContent=b.dataset.dir==='1'?'Ascending ↑':'Descending ↓';bogeyRender();};
+ bindOddsBookChange('bogeyBook','bogeyPaste','bogeyImportMsg');
  $('bogeyImport').onclick=()=>importCountProp('bogey','Bogey+',bogeyStore,bogeyRender);
  $('bogeyClear').onclick=()=>{const b=$('bogeyBook').value;if(confirm('Clear '+b+' Bogey+ odds for Round '+current+'?')){bogeyStore()[b]={};persist();bogeyRender();}};
  $('parsRound').addEventListener('change',e=>{const r=$('round');r.value=e.target.value;r.dispatchEvent(new Event('change',{bubbles:true}));});
  $('round').addEventListener('change',()=>{$('parsRound').value=$('round').value;});
  for(const id of ['parsSearch','parsSort','parsPositive'])$(id).addEventListener('input',parsRender);
  $('parsDirection').onclick=()=>{const b=$('parsDirection');b.dataset.dir=String(-Number(b.dataset.dir));b.textContent=b.dataset.dir==='1'?'Ascending ↑':'Descending ↓';parsRender();};
+ bindOddsBookChange('parsBook','parsPaste','parsImportMsg');
  $('parsImport').onclick=()=>importCountProp('pars','Pars',parsStore,parsRender);
  $('parsClear').onclick=()=>{const b=$('parsBook').value;if(confirm('Clear '+b+' Pars odds for Round '+current+'?')){parsStore()[b]={};persist();parsRender();}};
 
@@ -1091,6 +1105,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  $('round').addEventListener('change',()=>{$('bobRound').value=$('round').value;});
  for(const id of ['bobSearch','bobSort','bobPositive'])$(id).addEventListener('input',bobRender);
  $('bobDirection').onclick=()=>{const b=$('bobDirection');b.dataset.dir=String(-Number(b.dataset.dir));b.textContent=b.dataset.dir==='1'?'Ascending ↑':'Descending ↓';bobRender();};
+ bindOddsBookChange('bobBook','bobPaste','bobImportMsg');
  $('bobImport').onclick=()=>importCountProp('bob','BoB',bobOdds,bobRender);
  $('bobClear').onclick=()=>{const b=$('bobBook').value;if(confirm('Clear '+b+' BoB odds for Round '+current+'?')){bobOdds()[b]={};persist();bobRender();}};
 
@@ -1106,7 +1121,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  window.gvmAccuracySetMetric=m=>{if(m==='fw'||m==='gir')betMetric=m;};
  window.gvmAccuracySetRound=r=>{if(String(r)!==String(current)){const el=$('round');el.value=String(r);el.dispatchEvent(new Event('change',{bubbles:true}));}};
  function openBetFrame(key){if(!panels.fwbet)return;betMode=key==='imports'?'import':'board';if(key==='fwbet'||key==='girbet')betMetric=key==='girbet'?'gir':'fw';const host=accuracyImports.querySelector('#accuracyImportHost');accuracyImports.hidden=false;
- if(!betFrame){betFrame=document.createElement('iframe');betFrame.title='Accuracy sportsbook boards';betFrame.setAttribute('scrolling','no');betFrame.style.cssText='display:block;width:100%;height:620px;border:0;overflow:hidden';betFrame.addEventListener('load',()=>{try{betObserver?.disconnect();const main=betFrame.contentDocument?.querySelector('main');if(main&&typeof ResizeObserver==='function'){betObserver=new ResizeObserver(fitBetFrame);betObserver.observe(main);}updateBetFrame();}catch{}});betFrame.src='accuracy-bets/?v=4&embedded=1&workspace='+encodeURIComponent(WORKSPACE_ID)+'&metric='+betMetric+'&round='+current+'&mode='+betMode;host.appendChild(betFrame);window.addEventListener('resize',fitBetFrame);}else{updateBetFrame();}}
+ if(!betFrame){betFrame=document.createElement('iframe');betFrame.title='Accuracy sportsbook boards';betFrame.setAttribute('scrolling','no');betFrame.style.cssText='display:block;width:100%;height:620px;border:0;overflow:hidden';betFrame.addEventListener('load',()=>{try{betObserver?.disconnect();const main=betFrame.contentDocument?.querySelector('main');if(main&&typeof ResizeObserver==='function'){betObserver=new ResizeObserver(fitBetFrame);betObserver.observe(main);}updateBetFrame();}catch{}});betFrame.src='accuracy-bets/?v=5&embedded=1&workspace='+encodeURIComponent(WORKSPACE_ID)+'&metric='+betMetric+'&round='+current+'&mode='+betMode;host.appendChild(betFrame);window.addEventListener('resize',fitBetFrame);}else{updateBetFrame();}}
  const choose=(key)=>{
   for(const k of Object.keys(labels)){const active=k===key;panels[k].hidden=!(active||(key==='gir'&&k==='fairways'));if(k==='gir')panels[k].hidden=true;buttons[k].setAttribute('aria-selected',String(active));buttons[k].tabIndex=active?0:-1;}
   if(key==='fairways'||key==='gir'){panels.fairways.setAttribute('aria-labelledby',buttons[key].id);openAccuracy(key);}

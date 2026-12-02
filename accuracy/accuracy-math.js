@@ -36,5 +36,13 @@ function waveForecast(settings,round,tee,override){
  if(!split.enabled)return {wave,forecast:forecastValue(settings.pred?.[round]),source:"Overall"};
  return {wave,forecast:wave==="AM"?forecastValue(split.am):wave==="PM"?forecastValue(split.pm):null,source:wave==="Unknown"?"Missing tee time":wave};
 }
-const api={norm,display,valid,monthBefore,tournamentWeight,weights,project,historyMatch,summarize,teeMinutes,teeLabel,waveAssignment,forecastValue,waveForecast};if(typeof module!=="undefined")module.exports=api;else root.AccuracyMath=api;
+function manualTee(board,round,name){
+ const aliases={"benjamin james":"ben james","john keefer":"johnny keefer","jordan smith":"jordan l smith","hao tong li":"haotong li",...(board?.aliases||{})};
+ const key=x=>{const k=norm(display(x));return Object.hasOwn(aliases,k)?aliases[k]:k;};
+ const k=key(name),rows=board?.rounds?.[String(round)]?.manualTeeTimes;
+ if(!k||!Array.isArray(rows))return "";
+ const hits=rows.filter(p=>key(p?.name)===k&&teeMinutes(p?.teeTime)!==null);
+ return hits.length===1?hits[0].teeTime:"";
+}
+const api={manualTee,norm,display,valid,monthBefore,tournamentWeight,weights,project,historyMatch,summarize,teeMinutes,teeLabel,waveAssignment,forecastValue,waveForecast};if(typeof module!=="undefined")module.exports=api;else root.AccuracyMath=api;
 })(globalThis);

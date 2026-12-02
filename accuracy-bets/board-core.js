@@ -42,9 +42,9 @@ function buildProjections({metric,round,payload,archive,history=[],board={}}){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(common.cutoff||"")||!Number.isInteger(from)||!Number.isInteger(to)||from<2004||to<from||to>2100)throw Error("Invalid history range or cutoff");
  const years=Array.from({length:to-from+1},(_,i)=>i+from),loaded=years.filter(y=>archive.has(y)),missing=years.filter(y=>!archive.has(y));
  const rs=A.summarize(loaded.flatMap(y=>archive.get(y).rows),players,common.cutoff,criteria(common,history),metric),w=raw.waves?.[round-1]||{},fallback=new Map();
- // Same DataGolf-first, saved scoring-CSV-second tee-time precedence as production.
+ // Explicit round manual tee-time overrides, then DataGolf field, then scoring CSV.
  if(!payload.fieldMeta||A.norm(payload.fieldMeta.event)===A.norm(common.event))for(const p of board.rounds?.[String(round)]?.players||[])if(p.name)fallback.set(nameKey(p.name),p.teeTime||p.tee||"");
- const rows=rs.map(r=>{const player=players.find(p=>r.dg_id&&String(p.dg_id)===String(r.dg_id))||players.find(p=>nameKey(p.name)===nameKey(r.name));const direct=player?.teeTimes?.[round],tee=A.teeMinutes(direct)!==null?direct:fallback.get(nameKey(r.name))||direct||"";const override=w.overrides?.[r.dg_id?"id:"+r.dg_id:"name:"+nameKey(r.name)]||"";const selected=A.waveForecast(raw,round-1,tee,override);return {...r,tee,wave:selected.wave,...A.project(r.stats,s,selected.forecast,s.op)};});
+ const rows=rs.map(r=>{const player=players.find(p=>r.dg_id&&String(p.dg_id)===String(r.dg_id))||players.find(p=>nameKey(p.name)===nameKey(r.name));const manual=A.manualTee?A.manualTee(board,round,r.name):"",direct=player?.teeTimes?.[round],tee=A.teeMinutes(manual)!==null?manual:A.teeMinutes(direct)!==null?direct:fallback.get(nameKey(r.name))||direct||"";const override=w.overrides?.[r.dg_id?"id:"+r.dg_id:"name:"+nameKey(r.name)]||"";const selected=A.waveForecast(raw,round-1,tee,override);return {...r,tee,wave:selected.wave,...A.project(r.stats,s,selected.forecast,s.op)};});
  return {rows,n:s.op,coverage:loaded.length+"/"+years.length+" selected archive years",missing,loaded:loaded.length};
 }
 function makeRows(players,markets){

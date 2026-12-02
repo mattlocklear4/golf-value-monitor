@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),A=require('./accuracy/accuracy-math.js');
+const html=fs.readFileSync(__dirname+'/index.html','utf8');
+const take=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);if(i<0||j<0)throw Error('Missing '+a);return html.slice(i,j);};
+const ctx=vm.createContext({});
+vm.runInContext("let current='1';const aliases={'benjamin james':'ben james'};const BOOKS=['DraftKings','FanDuel','Caesars','Fanatics'];"+take('const clean=','const aliases=')+take('function parseTeeTime(','function moneyOdds(')+"\nthis.api={parseManualTeeTimes,validManualTeeRows,propBoardPlayers,set:(f,r)=>{sharedTeeField=f;current=r}};",ctx);
+const M=ctx.api,p=M.parseManualTeeTimes('Player Name\tTee Time\tStarting Hole\nBen James\t7:10 AM\t10\nAnother Player\t13:20\t1');
+assert.equal(p.errors.length,0);assert.equal(p.rows[0].teeTime,'7:10 AM *');assert.equal(p.rows[1].teeTime,'1:20 PM');assert.equal(M.validManualTeeRows(p.rows),true);
+for(const bad of ['A\t25:00','A\t7:00\t9','A\t7:00 *\t1','Ben James\t7:00\nBenjamin James\t8:00'])assert.ok(M.parseManualTeeTimes(bad).errors.length);
+const d={players:[{name:'Benjamin James',dg:45,teeTime:'8:00 AM'},{name:'Other',dg:43,teeTime:'10:00 AM'}],manualTeeTimes:p.rows},field=[{name:'Benjamin James',teeTimes:{1:'9:00'}}];M.set(field,'1');
+const old=JSON.stringify(d);assert.equal(M.propBoardPlayers(d,{})[0].teeTime,'7:10 AM *');assert.equal(M.propBoardPlayers(d,{})[0].teeTimeSource,'Manual tee-time import');assert.equal(M.propBoardPlayers(d,{})[1].teeTime,'10:00 AM');assert.equal(JSON.stringify(d),old);
+assert.equal(M.propBoardPlayers({players:[],manualTeeTimes:p.rows},{DraftKings:{'Ben James':{line:70.5}}})[0].teeTime,'7:10 AM *');
+assert.equal(M.propBoardPlayers({...d,manualTeeTimes:undefined},{})[0].teeTime,'9:00 AM');
+const board={rounds:{1:{manualTeeTimes:p.rows}}};assert.equal(A.manualTee(board,1,'James, Benjamin'),'7:10 AM *');assert.equal(A.manualTee(board,2,'James, Benjamin'),'');assert.equal(A.manualTee(board,1,'Not Listed'),'');
+assert.match(html,/d\.manualTeeTimes=parsed\.rows;persist\(\)/);assert.match(html,/delete d\.manualTeeTimes;persist\(\)/);console.log('Manual tee time validation, override priority, round isolation and accuracy matching passed.');

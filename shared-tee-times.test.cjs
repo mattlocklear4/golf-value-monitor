@@ -13,5 +13,5 @@ const manual={players:[],scoringSource:'manual',manualScoring:{par:72,players:[{
 rows=M.propBoardPlayers({players:[]},{DraftKings:{'Akshay Bhatia':{line:68.5}}});assert.equal(rows[0].teeTime,'10:51 AM');assert.equal(rows[0].oddsOnly,true);
 M.set(field,'2');rows=M.propBoardPlayers(d,{});assert.equal(rows[0].teeTime,'12:25 PM *');assert.equal(rows[1].teeTime,undefined);assert.equal(rows[2].teeTime,'9:00 AM');
 const duplicate=[...field,{name:'Akshay Bhatia',dg_id:5,teeTimes:{1:'12:00'}}];assert.equal(M.overlayFieldTimes([{name:'Akshay Bhatia'}],1,duplicate)[0].teeTime,undefined);assert.equal(M.overlayFieldTimes([{name:'Akshay Bhatia',dg_id:1}],1,duplicate)[0].teeTime,'10:51 AM');
-assert.match(html,/select\('payload,revision'\)\.eq\('user_id',owner\)\.eq\('workspace_id',WORKSPACE_ID\)/);assert.match(html,/gvm-accuracy-field-synced/);
+assert.match(html,/select\('payload,revision,updated_at'\)\.eq\('user_id',owner\)\.eq\('workspace_id',WORKSPACE_ID\)/);assert.match(html,/gvm-accuracy-field-synced/);
 console.log('Shared tee-time parsing, workspace and round isolation, name aliases, manual/CSV/odds-only players, hole 10 and non-mutating overlays passed.');

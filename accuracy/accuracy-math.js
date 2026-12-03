@@ -44,5 +44,16 @@ function manualTee(board,round,name){
  const hits=rows.filter(p=>key(p?.name)===k&&teeMinutes(p?.teeTime)!==null);
  return hits.length===1?hits[0].teeTime:"";
 }
-const api={manualTee,norm,display,valid,monthBefore,tournamentWeight,weights,project,historyMatch,summarize,teeMinutes,teeLabel,waveAssignment,forecastValue,waveForecast};if(typeof module!=="undefined")module.exports=api;else root.AccuracyMath=api;
+function tournamentTee(board,round,name,id,accuracyField,accuracyTime){
+ const f=board?.rounds?.tournamentField;
+ if(!f||!Array.isArray(f.players))return "";
+ const aliases={"benjamin james":"ben james","john keefer":"johnny keefer","jordan smith":"jordan l smith","hao tong li":"haotong li",...(board?.aliases||{})};
+ const key=x=>{const k=norm(display(x));return Object.hasOwn(aliases,k)?aliases[k]:k;};
+ const byId=id?f.players.filter(p=>p.dg_id&&String(p.dg_id)===String(id)):[],hits=byId.length?byId:f.players.filter(p=>key(p.name)===key(name));
+ if(hits.length!==1)return "";
+ const p=hits[0],raw=p.teeTimes?.[round];if(teeMinutes(raw)===null)return "";
+ if(teeMinutes(accuracyTime)!==null&&(Date.parse(accuracyField?.checkedAt||accuracyField?.updated||'')||0)>(Date.parse(f.checkedAt||'')||0))return "";
+ return teeLabel(raw).replace(/\s*\*$/,"")+(String(p.startHoles?.[round])==="10"||String(raw).trim().endsWith("*")?" *":"");
+}
+const api={tournamentTee,manualTee,norm,display,valid,monthBefore,tournamentWeight,weights,project,historyMatch,summarize,teeMinutes,teeLabel,waveAssignment,forecastValue,waveForecast};if(typeof module!=="undefined")module.exports=api;else root.AccuracyMath=api;
 })(globalThis);

@@ -24,6 +24,7 @@ jobs:
           node odds-import-safety.test.cjs
           node manual-scoring.test.cjs
           node shared-tee-times.test.cjs
+          node shared-tournament-field.test.cjs
           node manual-tee-times.test.cjs
           node workspace-sync.test.cjs
           node weather-library.test.cjs

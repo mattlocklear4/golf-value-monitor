@@ -943,7 +943,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  const livePanel=document.createElement("div");livePanel.className="panel";
  livePanel.innerHTML='<div class="panelhead"><h2>Live Tournament</h2><a href="live-tournament/" target="_blank" rel="noopener">Open full page</a></div><iframe title="Live Tournament Model" data-src="live-tournament/" scrolling="no" style="display:block;width:100%;height:620px;border:0;border-radius:12px;background:#08111e;overflow:hidden"></iframe>';
  panels.live.appendChild(livePanel);const liveFrame=livePanel.querySelector("iframe");
- const liveParams=new URLSearchParams({v:"eventguard8"});
+ const liveParams=new URLSearchParams({v:"refresh9"});
  if(WORKSPACE&&['pga','euro'].includes(WORKSPACE_TOUR)){liveParams.set("tour",WORKSPACE_TOUR);liveParams.set("event",WORKSPACE.event_name);if(WORKSPACE.start_date)liveParams.set("start_date",String(WORKSPACE.start_date).slice(0,10));}
  const liveUrl=liveFrame.dataset.src+'?'+liveParams.toString();livePanel.querySelector('a').href=liveUrl;
  // Same-origin child stays isolated from prop-board state, but follows its content height.

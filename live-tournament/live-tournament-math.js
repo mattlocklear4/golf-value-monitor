@@ -94,5 +94,18 @@ function courseDisplayName(tour,event,id,library=[],feedCourses=[]){
  return key==="lakes gc"?"The Lakes GC":key;
 }
 
-const api={americanFromHolePercent,formatHoleProbability,displayPlayerName,compactSnapshots,courseDisplayName,retrievalTimestamp,snapshotKey,collectSnapshots,parseHoleFeed,mergeWaves,metrics,history,parseLeaderboard,percentValue,formatFinishPercent,holeChartSeries};if(typeof module!=="undefined")module.exports=api;else root.GolfLiveMath=api;
+// Never show the previous tournament under the current workspace. Validate each feed independently.
+function eventName(v){return typeof v==="string"?v.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim().replace(/ in (?:honour|honor) of gary player$/,""):"";}
+function feedIdentity(payload,kind){const meta=kind==="predictions"?(payload?.info||{}):{};return {event:label(meta.event_name??meta.tournament_name??meta.event??payload?.event_name??payload?.tournament_name??payload?.event),updated:label(meta.last_update??meta.last_updated??meta.updated_at??payload?.last_update??payload?.last_updated??payload?.updated_at??payload?.timestamp),startDate:label(meta.start_date??meta.event_start_date??payload?.start_date??payload?.event_start_date)};}
+function liveFeedGate(feed,expected){
+ const h=feed?.holes?.ok?feedIdentity(feed.holes.data,"holes"):null,p=feed?.predictions?.ok?feedIdentity(feed.predictions.data,"predictions"):null;
+ const valid=x=>{if(!x)return false;if(!expected?.event)return true;if(!x.event||eventName(x.event)!==eventName(expected.event))return false;
+  const d=String(expected.startDate||"").match(/^\d{4}-\d{2}-\d{2}$/)?.[0],s=x.startDate.match(/^\d{4}-\d{2}-\d{2}/)?.[0],u=x.updated.match(/^\d{4}-\d{2}-\d{2}/)?.[0];if(d&&s&&s!==d)return false;
+  // A timestamp before the tournament week is not valid for this edition.
+  if(d&&u&&Date.parse(u)<Date.parse(d)-3*86400000)return false;return true;};
+ const holes=valid(h),predictions=valid(p)&&(!holes||!h.event||!p.event||eventName(h.event)===eventName(p.event));
+ const rejected=[["hole scoring",h,holes],["leaderboard",p,predictions]].filter(([,x,ok])=>x&&!ok).map(([k,x])=>k+": "+(x.event||"unidentified event")+(x.updated?" ("+x.updated+")":""));
+ return {holes,predictions,rejected,received:[...new Set([h?.event,p?.event].filter(Boolean))],waiting:!!expected?.event&&(!holes||!predictions)};
+}
+const api={eventName,feedIdentity,liveFeedGate,americanFromHolePercent,formatHoleProbability,displayPlayerName,compactSnapshots,courseDisplayName,retrievalTimestamp,snapshotKey,collectSnapshots,parseHoleFeed,mergeWaves,metrics,history,parseLeaderboard,percentValue,formatFinishPercent,holeChartSeries};if(typeof module!=="undefined")module.exports=api;else root.GolfLiveMath=api;
 })(globalThis);

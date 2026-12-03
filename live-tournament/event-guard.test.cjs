@@ -1,0 +1,14 @@
+const assert=require("node:assert/strict"),M=require("./live-tournament-math.js"),fs=require("node:fs");
+const expected={tour:"euro",event:"Nedbank Golf Challenge in honour of Gary Player",startDate:"2026-12-03"};
+const hole=(event,updated="2026-12-03 11:00 AM")=>({ok:true,data:{event_name:event,last_update:updated}});
+const pred=(event,updated="2026-12-03 11:00 AM")=>({ok:true,data:{info:{event_name:event,last_update:updated},data:[{player_name:"Test"}]}});
+const old="BMW Australian PGA Championship",next="Nedbank Golf Challenge";
+let g=M.liveFeedGate({holes:hole(old),predictions:pred(old)},expected);assert.equal(g.holes,false);assert.equal(g.predictions,false);assert.equal(g.waiting,true);assert.equal(g.rejected.length,2);
+g=M.liveFeedGate({holes:hole(next),predictions:pred(old)},expected);assert.equal(g.holes,true);assert.equal(g.predictions,false);assert.equal(g.waiting,true);
+g=M.liveFeedGate({holes:hole(old),predictions:pred(next)},expected);assert.equal(g.holes,false);assert.equal(g.predictions,true);
+g=M.liveFeedGate({holes:hole(next),predictions:pred(expected.event)},expected);assert.equal(g.holes,true);assert.equal(g.predictions,true);assert.equal(g.waiting,false);
+g=M.liveFeedGate({holes:hole(next,"2025-12-04"),predictions:pred(next,"2026-11-29")},expected);assert.equal(g.holes,false);assert.equal(g.predictions,false);
+assert.equal(M.liveFeedGate({holes:hole(""),predictions:pred("")},expected).holes,false);
+assert.equal(M.liveFeedGate({holes:hole(old),predictions:pred(old)},null).holes,true);
+assert.equal(M.liveFeedGate({holes:hole("Hero World Challenge"),predictions:pred("Hero World Challenge")},{tour:"pga",event:"Hero World Challenge",startDate:"2026-12-03"}).predictions,true);
+const root=fs.readFileSync(__dirname+"/../index.html","utf8"),app=fs.readFileSync(__dirname+"/live-preview.js","utf8");assert.ok(root.includes('liveParams.set("event",WORKSPACE.event_name)'));assert.ok(root.includes('liveParams.set("tour",WORKSPACE_TOUR)'));assert.ok(root.includes('liveFrame.src=liveUrl'));assert.ok(app.includes("parsed=gate.holes?"));assert.ok(app.includes("const pred=gate.predictions?"));assert.ok(app.includes("if(parsed)capture()"));console.log("Live event rollover safeguards passed for both tours and independently published feeds.");

@@ -89,6 +89,7 @@ jobs:
         run: |
           node --check live-tournament/live-preview.js
           node --check live-tournament/live-tournament-math.js
+          node live-tournament/event-guard.test.cjs
           node - <<'JS'
           const fs=require('fs');
           const html=fs.readFileSync('index.html','utf8');

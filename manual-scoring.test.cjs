@@ -16,5 +16,20 @@ assert.equal(M.tournamentFieldNames().length,3);
 const before=JSON.stringify(d.manualScoring);for(const bad of ["Doug Ghim\t1\t\t-3","A\t1\t68\t-3\nB\t1\t68\t-4","Ben James\t1\t68\t-3\nBenjamin James\t2\t69\t-2","Doug Ghim\t1\t68\t999","Doug Ghim\tabc\t68\t-3"]){const x=M.parseManualScoring(bad);assert.ok(x.errors.length);assert.equal(M.installManualScoring(d,x,"bad"),false);assert.equal(JSON.stringify(d.manualScoring),before);}
 d.players=[{name:"Doug Ghim",dg:44,teeTime:"10:00 AM"},{name:"Tom Kim",dg:40}];d.scoringSource="dg";a=M.activePlayers(d);assert.equal(a.length,2);assert.ok(Math.abs(M.projection(a[0])-(72-1.3-(44-42)/4.1))<1e-10);assert.equal(JSON.stringify(d.manualScoring),before);assert.equal(Object.keys(d.books.DraftKings).length,2);
 d.scoringSource="manual";a=M.activePlayers(d);assert.equal(a[0].teeTime,"10:00 AM");assert.equal(M.projection(a[0]),67.92613333);assert.equal(M.projection({name:"Unknown",dg:40}),NaN);M.set(board,"2");assert.equal(M.scoringSource(board["2"]),"dg");assert.equal(M.projection(M.activePlayers(board["2"])[0]),71);
-assert.match(html,/const keepEarly=String\(current\)==='1'&&!!d\.manualScoring/);assert.match(html,/if\(current==='1'\)d\.scoringSource='dg'/);assert.match(html,/for\(const p of activePlayers\(roundData\(\)\)\)/);assert.match(html,/id="scoringSource"/);assert.match(html,/function cloudSnapshot\(\)\{return \{rounds:state/);
-console.log("Manual scoring projection import, source switching, all four pricing paths, alias matching, tee-time enrichment, odds preservation and round isolation passed.");
+assert.match(html,/const keepManual=manualValid\(d\.manualScoring\);d\.scoringSource='dg'/);assert.match(html,/for\(const p of activePlayers\(roundData\(\)\)\)/);assert.match(html,/id="scoringSource"/);assert.match(html,/function cloudSnapshot\(\)\{return \{rounds:state/);
+// Each round stores its own source and manual data. Scores, coefficients and odds
+// survive a switch or a shorter post-cut roster.
+const roundOne=JSON.stringify(board["1"]);
+for(const r of ["2","3","4"]){
+ const score=70+Number(r)/10,parsed=M.parseManualScoring("Doug Ghim\t0.5\t"+score+"\t"+(score-71));
+ board[r]??={par:71,field:-1,players:[],books:{}};
+ const rd=board[r];rd.books={DraftKings:{"Doug Ghim":{line:"70.5",over:"-110",under:"-110"}}};rd.manualTeeTimes=[{name:"Doug Ghim",teeTime:"9:10 AM"}];
+ const odds=JSON.stringify(rd.books),tees=JSON.stringify(rd.manualTeeTimes),csv=JSON.stringify(rd.players);
+ M.set(board,r);assert.equal(M.installManualScoring(rd,parsed,"date"+r),true);assert.equal(M.scoringSource(rd,r),"manual");assert.equal(M.activePlayers(rd).length,1);assert.equal(M.projection(M.activePlayers(rd)[0]),score);assert.equal(M.scoringPar(rd),71);
+ assert.equal(M.offers(M.activePlayers(rd)[0]).length,2);assert.ok(Math.abs(M.bobMean(M.activePlayers(rd)[0])-(4-.3*(score-71)))<1e-10);assert.ok(Math.abs(M.bogeyMean(M.activePlayers(rd)[0])-(3+.4*(score-71)))<1e-10);assert.ok(Number.isFinite(M.parsMean(M.activePlayers(rd)[0])));
+ assert.equal(JSON.stringify(rd.books),odds);assert.equal(JSON.stringify(rd.manualTeeTimes),tees);assert.equal(JSON.stringify(rd.players),csv);assert.equal(JSON.stringify(board["1"]),roundOne);
+ const manual=JSON.stringify(rd.manualScoring);rd.players=[{name:"Doug Ghim",dg:40}];rd.scoringSource="dg";assert.equal(M.scoringSource(rd),"dg");assert.equal(M.projection(M.activePlayers(rd)[0]),rd.par+rd.field);assert.equal(JSON.stringify(rd.manualScoring),manual);rd.scoringSource="manual";assert.equal(M.projection(M.activePlayers(rd)[0]),score);
+}
+for(const r of ["1","2","3","4"]){M.set(board,r);assert.equal(M.scoringSource(board[r]),"manual");assert.equal(M.projection(M.activePlayers(board[r])[0]),r==="1"?67.92613333:70+Number(r)/10);}
+assert.match(html,/manualScoringHeading/);assert.match(html,/paste\.dataset\.round!==String\(current\)/);assert.match(html,/round\.manualScoring!==undefined&&!manualValid\(round\.manualScoring\)/);
+console.log("Manual scoring source and pricing verified for all four rounds, with independent datasets, odds, tee times and switch-back.");

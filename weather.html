@@ -335,7 +335,16 @@ restoreLibrary();
 rebuildWeatherOptions(weatherWorkspace?weatherSavedView.course:null);
 createWeatherCloudBanner();
 setTimeout(startWeatherCloudSync,250);
-setInterval(()=>{if(!document.hidden)syncWeatherCloud(true).catch(e=>weatherCloudStatus('Weather cloud sync: '+e.message))},60000);
+// Parent board can request a refresh without opening the Historical Weather tab.
+let lastWeatherSyncRequest=0;
+window.gvmSyncWeatherLibrary=function(force=false){
+ const now=Date.now();
+ if(!force&&now-lastWeatherSyncRequest<15000)return;
+ lastWeatherSyncRequest=now;
+ return syncWeatherCloud(true).catch(e=>weatherCloudStatus('Weather cloud sync: '+e.message));
+};
+setInterval(()=>{if(!document.hidden)window.gvmSyncWeatherLibrary()},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.gvmSyncWeatherLibrary()});
 $('weatherExport').onclick=()=>{persistLibrary();const data=JSON.stringify({version:1,entries:Object.entries(WEATHER_LIBRARY).filter(([k])=>k!=='bermuda')});const url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='golf-weather-library.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $('weatherImport').onchange=async e=>{try{const f=e.target.files?.[0];if(!f)return;const saved=JSON.parse(await f.text());if(saved?.version!==1||!Array.isArray(saved.entries))throw Error('Invalid library format');let count=0;for(const [key,item] of saved.entries){if(typeof key!=='string'||!item||!item.data||typeof item.name!=='string')continue;const prior=WEATHER_LIBRARY[key];if(prior){for(const [year,rows] of Object.entries(item.data)){if(prior.data[year]&&(!weatherEditionEqual(prior.data[year],rows)||!weatherStartEqual(prior.starts?.[year],item.starts?.[year])))archiveWeatherEdition(key,prior.name,year,prior.data[year],prior.starts?.[year]);prior.data[year]=rows;prior.starts||={};prior.starts[year]=item.starts?.[year]||'';}}else WEATHER_LIBRARY[key]=item;count++}rebuildWeatherOptions(currentCourse,true);persistLibrary();$('weatherCacheStatus').textContent='Imported '+count+' tournament dataset(s).'}catch(err){$('weatherCacheStatus').textContent='Import failed: '+err.message}e.target.value=''};
 function years(){return Object.keys(DATA).sort((a,b)=>+b-+a)}function dayIndex(t,first){let a=Date.UTC(...first.slice(0,10).split('-').map((x,i)=>i===1?+x-1:+x));let b=Date.UTC(...t.slice(0,10).split('-').map((x,i)=>i===1?+x-1:+x));return Math.round((b-a)/86400000)}

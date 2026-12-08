@@ -453,7 +453,7 @@ function watchMap(round=current,create=false){const d=state[String(round)];if(!d
 function watchEntry(name,prop='',book='',side='',round=current){return watchMap(round)[watchKey(name,prop,book,side)]||null;}
 function watchPlayer(name,prop,round=current){return Object.values(watchMap(round)).some(x=>oddsPlayerKey(x.name)===oddsPlayerKey(name)&&(!x.prop||!prop||x.prop===prop));}
 function watchFilter(id,p,prop){return !document.getElementById(id)?.checked||watchPlayer(p.name,prop);}
-function watchNotify(){persist();render();window.gvmWatchRefresh?.();window.gvmWatchBestRefresh?.();window.gvmWatchAccuracyRefresh?.();}
+function watchNotify(){persist();render();window.gvmWatchBestRefresh?.();window.gvmWatchAccuracyRefresh?.();}
 function watchToggle(entry,round=current){
  if(CLOUD_READ_ONLY_PREVIEW||!['1','2','3','4'].includes(String(round)))return;
  const d=state[String(round)]??(state[String(round)]={players:[],books:{},bookUpdated:{},par:72,field:0,divisor:4.1});
@@ -521,9 +521,9 @@ function offers(p){let d=roundData(),mu=projection(p),sd=getSd(p).sd,out=[];if(!
  for(const [side,prob,raw] of [['Under',under,o.under],['Over',1-under,o.over]]){let od=parseOdds(raw);if(od===null)continue;out.push({p,book,side,line,od,pr:prob,edge:prob-imp(od),roi:roi(prob,od),fair:fair(prob),mu,sd});}}
  return out;}
 function rowsForScreen(){let d=roundData(),book=$('bookFilter').value,side=$('side').value,query=clean($('search').value),mode=$('screen').value,view=$('view').value,min=Number($('minRoi').value)/100;
- let rows=[];for(const p of activePlayers(d)){if(!clean(p.name).includes(query))continue;let arr=offers(p).filter(o=>(book==='all'||o.book===book)&&(side==='all'||o.side.toLowerCase()===side));if(mode==='best'){for(const s of ['Over','Under']){const pick=arr.filter(o=>o.side===s).sort((a,b)=>b.roi-a.roi)[0];if(pick)rows.push(pick);}}else rows.push(...arr);
+ let rows=[];for(const p of activePlayers(d)){if(!clean(p.name).includes(query)||!watchFilter('scoreWatchOnly',p,'Round Score'))continue;let arr=offers(p).filter(o=>(book==='all'||o.book===book)&&(side==='all'||o.side.toLowerCase()===side));if(mode==='best'){for(const s of ['Over','Under']){const pick=arr.filter(o=>o.side===s).sort((a,b)=>b.roi-a.roi)[0];if(pick)rows.push(pick);}}else rows.push(...arr);
  if(view==='all'&&!arr.length)rows.push({p,book:'—',side:'—',line:null,od:null,pr:null,edge:null,roi:null,fair:'—',mu:projection(p),sd:getSd(p).sd});}
- return rows.filter(o=>(view!=='edges'||(o.roi!==null&&o.roi>0))&&(o.roi===null||o.roi>=min)).sort((a,b)=>(b.roi??-Infinity)-(a.roi??-Infinity)||a.p.name.localeCompare(b.p.name));}
+ return rows.filter(o=>document.getElementById('scoreWatchOnly')?.checked||(view!=='edges'||(o.roi!==null&&o.roi>0))&&(o.roi===null||o.roi>=min)).sort((a,b)=>(b.roi??-Infinity)-(a.roi??-Infinity)||a.p.name.localeCompare(b.p.name));}
 
 let gvmSortKey='original',gvmSortDir=1,gvmPositiveOnly=false;
 const gvmSortLabels={original:'projection import order',player:'player name',tee:'tee time',projection:'projected score',bestroi:'best ROI'};
@@ -928,7 +928,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  function watchRender(){
   const host=$('watchRows');if(!host)return;const filter=$('watchRoundFilter').value,type=$('watchTypeFilter').value,rounds=filter==='all'?['1','2','3','4']:[String(current)];
   const total=Object.values(watchMap()).length;buttons.watchlist.textContent='Watchlist'+(total?' ('+total+')':'');$('watchCount').textContent=total+' saved in Round '+current;
-  if(panels.watchlist.hidden)return;
+  if(panels.watchlist.hidden||host.contains(document.activeElement)&&document.activeElement.tagName==='TEXTAREA')return;
   const entries=rounds.flatMap(round=>Object.entries(watchMap(round)).map(([key,e])=>({key,e,round}))).filter(x=>type==='all'||x.e.status===type).sort((a,b)=>(a.e.status==='strong'?0:a.e.status==='review'?1:2)-(b.e.status==='strong'?0:b.e.status==='review'?1:2)||a.e.name.localeCompare(b.e.name));
   host.replaceChildren();
   if(!entries.length){host.append(watchText('p','No matching saved flags. Use the star next to a player or the flag next to an offered price.','note'));return;}
@@ -1127,7 +1127,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  const bestPanel=document.createElement('div');bestPanel.className='panel';
  bestPanel.innerHTML=`<div class="panelhead"><h2>Best Bets</h2><span class="help" id="bestBetsCount"></span></div>
  <div class="toolbar" style="margin-bottom:14px;align-items:end">
- <label>Find player<input id="bestBetsSearch" type="search" placeholder="Search player…"></label>
+ <label>Find player<input id="bestBetsSearch" type="search" placeholder="Search player…"></label><label style="display:flex;align-items:center;gap:6px"><input id="bestWatchOnly" type="checkbox"> Starred / flagged only</label>
  <label>Minimum ROI %<input id="bestBetsMin" type="number" step="1" value="0" style="width:110px"></label>
  <label>Prop type<select id="bestBetsProp"><option value="all">All prop types</option><option>Round Score</option><option>BoB</option><option>Bogey+</option><option>Pars</option><option>Fairways Hit</option><option>GIR</option></select></label>
  <label>Sportsbook<select id="bestBetsBook"><option value="all">All sportsbooks</option><option>DraftKings</option><option>FanDuel</option><option>Caesars</option><option>Fanatics</option></select></label>
@@ -1162,7 +1162,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
   for(let i=first;i<rows.length;i++){rows[i].workspace=ctx.meta?.workspace_id||'';rows[i].tournament=workspaceLabel(ctx.meta);rows[i].round=ctx.round;rows[i].source=['Fairways Hit','GIR'].includes(rows[i].prop)?'Accuracy model':scoringSourceLabel(roundData());}
   }}finally{state=originalState;current=originalRound;}
   $('bestBetsWorkspaceStatus').textContent=contexts.map(x=>workspaceLabel(x.meta)+' · R'+x.round+' · '+scoringSourceLabel(x.rounds?.[x.round],x.round)).join(' | ')+(scope==='both'?' · Other workspaces use their last synced data. '+(otherBetError|| (otherBetLoading?'Loading other tournament…':'')):'')+accuracyBestStatus;
-  const valid=rows.filter(r=>Number.isFinite(r.roi)&&r.roi>0&&r.roi>=min).sort((a,b)=>b.roi-a.roi||a.p.name.localeCompare(b.p.name));
+  const valid=rows.filter(r=>Number.isFinite(r.roi)&&r.roi>0&&r.roi>=min&&(!$('bestWatchOnly').checked||r.workspace===(WORKSPACE_ID||'')&&watchPlayer(r.p.name,r.prop,r.round))).sort((a,b)=>b.roi-a.roi||a.p.name.localeCompare(b.p.name));
   body.replaceChildren();$('bestBetsCount').textContent=valid.length+' positive-ROI offers'+' · '+(scope==='both'?'Both tours':'Round '+current);
   const cards=$('gvm-bestbet-cards');cards.replaceChildren();
   for(const r of valid){
@@ -1187,7 +1187,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
   }
   if(!valid.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=8;td.className='empty';td.textContent='No positive-ROI offers match these filters. Import sportsbook odds or adjust the filters.';tr.appendChild(td);body.appendChild(tr);}
  }
- for(const id of ['bestBetsSearch','bestBetsMin','bestBetsProp','bestBetsBook'])$(id).addEventListener('input',renderBestBets);$('bestBetsScope').onchange=()=>{renderBestBets();loadOtherBetBoards();refreshAccuracyBest();};window.addEventListener('gvm-workspace-registry',loadOtherBetBoards);window.addEventListener('gvm-workspace-synced',()=>{if(!panels.bestbets.hidden){renderBestBets();loadOtherBetBoards();refreshAccuracyBest();}});setInterval(()=>{if(!panels.bestbets.hidden){loadOtherBetBoards();refreshAccuracyBest();}else if(!panels.watchlist.hidden)refreshAccuracyBest();},15000);
+ for(const id of ['bestBetsSearch','bestBetsMin','bestBetsProp','bestBetsBook','bestWatchOnly'])$(id).addEventListener('input',renderBestBets);$('bestBetsScope').onchange=()=>{renderBestBets();loadOtherBetBoards();refreshAccuracyBest();};window.addEventListener('gvm-workspace-registry',loadOtherBetBoards);window.addEventListener('gvm-workspace-synced',()=>{if(!panels.bestbets.hidden){renderBestBets();loadOtherBetBoards();refreshAccuracyBest();}});setInterval(()=>{if(!panels.bestbets.hidden){loadOtherBetBoards();refreshAccuracyBest();}else if(!panels.watchlist.hidden)refreshAccuracyBest();},15000);
  $('bestBetsRound').addEventListener('change',e=>{const r=$('round');r.value=e.target.value;r.dispatchEvent(new Event('change',{bubbles:true}));renderBestBets();});
  $('round').addEventListener('change',()=>{if(!panels.bestbets.hidden){renderBestBets();refreshAccuracyBest();}if(betFrame&&betMode)updateBetFrame();});
  // V8.2.8: Make the destination round explicit for all four sportsbook imports.
@@ -1262,7 +1262,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  if(!betFrame){betFrame=document.createElement('iframe');betFrame.title='Accuracy sportsbook boards';betFrame.setAttribute('scrolling','no');betFrame.style.cssText='display:block;width:100%;height:620px;border:0;overflow:hidden';betFrame.addEventListener('load',()=>{try{betObserver?.disconnect();const main=betFrame.contentDocument?.querySelector('main');if(main&&typeof ResizeObserver==='function'){betObserver=new ResizeObserver(fitBetFrame);betObserver.observe(main);}updateBetFrame();}catch{}});betFrame.src='accuracy-bets/?v=7&embedded=1&workspace='+encodeURIComponent(WORKSPACE_ID)+'&metric='+betMetric+'&round='+current+'&mode='+betMode;host.appendChild(betFrame);window.addEventListener('resize',fitBetFrame);}else{updateBetFrame();}}
  for(const [key,id] of [['board','scoreWatchOnly'],['bob','bobWatchOnly'],['bogey','bogeyWatchOnly'],['pars','parsWatchOnly']])addWatchFilter(panels[key],id);
  window.gvmWatchBestRefresh=()=>{if(!panels.bestbets.hidden)renderBestBets();};
- window.addEventListener('gvm-workspace-synced',watchRender);
+ window.addEventListener('gvm-workspace-synced',()=>{watchRender();window.gvmWatchAccuracyRefresh?.();});
  window.addEventListener('gvm-accuracy-bets-synced',()=>{if(!panels.watchlist.hidden)refreshAccuracyBest();});
  const choose=(key)=>{
   for(const k of Object.keys(labels)){const active=k===key;panels[k].hidden=!(active||(key==='gir'&&k==='fairways'));if(k==='gir')panels[k].hidden=true;buttons[k].setAttribute('aria-selected',String(active));buttons[k].tabIndex=active?0:-1;}

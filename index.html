@@ -126,7 +126,7 @@ body.gvm-modal-open{overflow:hidden}
  .gvm-bet-price-value{font-weight:750;font-size:16px}
  .gvm-bet-empty{color:#a8bfdc;text-align:center;padding:28px 12px}
 }
-</style><script src="accuracy-bets/accuracy-math.js?v=6"></script><script src="accuracy-bets/accuracy-probability.js?v=1"></script><script src="accuracy-bets/board-core.js?v=6"></script><script src="accuracy-bets/cloud.js?v=2"></script><script src="datagolf-history.js?v=winning-score1"></script></head><body><div id="gvmHistoryModal" class="gvm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="gvmHistoryTitle"><div class="gvm-modal-box"><div class="gvm-modal-header"><div><h2 id="gvmHistoryTitle">Player History</h2><div class="help" id="gvmHistorySubtitle">Historical rounds from your synchronized tournament history</div></div><button type="button" id="gvmHistoryClose" aria-label="Close player history">✕ Close</button></div><div id="gvmHistoryStats" class="gvm-modal-stats"></div><div id="gvmHistoryEmpty" class="empty" hidden>No Prior Rounds</div><div class="tablewrap gvm-modal-table" id="gvmHistoryTableWrap"><table><thead><tr id="gvmHistoryHeaders"></tr></thead><tbody id="gvmHistoryRows"></tbody></table></div></div></div><div class="wrap">
+</style><script src="accuracy-bets/accuracy-math.js?v=6"></script><script src="accuracy-bets/accuracy-probability.js?v=1"></script><script src="accuracy-bets/board-core.js?v=watchlist1"></script><script src="accuracy-bets/cloud.js?v=2"></script><script src="datagolf-history.js?v=winning-score1"></script></head><body><div id="gvmHistoryModal" class="gvm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="gvmHistoryTitle"><div class="gvm-modal-box"><div class="gvm-modal-header"><div><h2 id="gvmHistoryTitle">Player History</h2><div class="help" id="gvmHistorySubtitle">Historical rounds from your synchronized tournament history</div></div><button type="button" id="gvmHistoryClose" aria-label="Close player history">✕ Close</button></div><div id="gvmHistoryStats" class="gvm-modal-stats"></div><div id="gvmHistoryEmpty" class="empty" hidden>No Prior Rounds</div><div class="tablewrap gvm-modal-table" id="gvmHistoryTableWrap"><table><thead><tr id="gvmHistoryHeaders"></tr></thead><tbody id="gvmHistoryRows"></tbody></table></div></div></div><div class="wrap">
 <header><div><h1>⛳ Golf Player Prop Board</h1><div class="sub">DataGolf projections · spreadsheet-style four-book round-score board · fixed 2.85 StDev</div></div><span class="tag">Manual odds updates · no live feed</span></header>
 <div class="panel" style="margin-top:18px"><h2>Round &amp; scoring model</h2><div class="model-grid">
 <label>Tournament round<select id="round"><option value="1">Round 1</option><option value="2">Round 2</option><option value="3">Round 3</option><option value="4">Round 4</option></select></label>
@@ -455,7 +455,8 @@ function watchPlayer(name,prop,round=current){return Object.values(watchMap(roun
 function watchFilter(id,p,prop){return !document.getElementById(id)?.checked||watchPlayer(p.name,prop);}
 function watchNotify(){persist();render();window.gvmWatchRefresh?.();window.gvmWatchBestRefresh?.();window.gvmWatchAccuracyRefresh?.();}
 function watchToggle(entry,round=current){
- const d=state[String(round)];if(!d)return;
+ if(CLOUD_READ_ONLY_PREVIEW||!['1','2','3','4'].includes(String(round)))return;
+ const d=state[String(round)]??(state[String(round)]={players:[],books:{},bookUpdated:{},par:72,field:0,divisor:4.1});
  const map=watchMap(round,true),key=watchKey(entry.name,entry.prop,entry.book,entry.side),old=map[key];
  if(!old)map[key]={...entry,status:entry.prop?'review':'star',flaggedAt:new Date().toISOString(),note:''};
  else if(old.status==='review')map[key]={...old,status:'strong'};
@@ -467,7 +468,7 @@ function watchButton(entry,round=current){
  b.type='button';b.className='gvm-watch-button';b.dataset.status=old?.status||'none';
  b.textContent=entry.prop?(old?'⚑':'⚐'):(old?'★':'☆');
  const label=entry.prop?(old?.status==='review'?'Mark strong interest':old?'Remove flag':'Flag for review'):(old?'Unstar player':'Star player');
- b.title=label+' · '+entry.name+(entry.prop?' · '+entry.side+' '+entry.prop+' · '+entry.book:'');b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(!!old));
+ b.title=label+' · '+entry.name+(entry.prop?' · '+entry.side+' '+entry.prop+' · '+entry.book:'');b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(!!old));b.disabled=CLOUD_READ_ONLY_PREVIEW;
  b.onclick=e=>{e.preventDefault();e.stopPropagation();watchToggle(entry,round);};return b;
 }
 function watchStar(cell,name,round=current){if(cell)cell.prepend(watchButton({name,prop:'',book:'',side:''},round));}

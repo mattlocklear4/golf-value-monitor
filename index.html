@@ -881,7 +881,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  weatherPanel.innerHTML='<div class="panelhead"><h2>Historical Weather</h2></div><p class="note">Historical wind, gusts, direction and rainfall. API requests run through a local or Netlify server; keys are never included in the browser.</p><iframe title="Historical Weather Dashboard" scrolling="no" style="display:block;width:100%;height:620px;border:0;border-radius:12px;background:#08111e;overflow:hidden"></iframe>';
  panels.weather.appendChild(weatherPanel);
  const weatherFrame=weatherPanel.querySelector('iframe');
- const weatherURL='weather.html?v=20261130-workspace12'+(WORKSPACE?'&workspace='+encodeURIComponent(WORKSPACE_ID)+'&tour='+encodeURIComponent(WORKSPACE_TOUR)+'&event='+encodeURIComponent(WORKSPACE.event_name)+'&course='+encodeURIComponent(WORKSPACE.course_name||''):'');
+ const weatherURL='weather.html?v=20261208-sync13'+(WORKSPACE?'&workspace='+encodeURIComponent(WORKSPACE_ID)+'&tour='+encodeURIComponent(WORKSPACE_TOUR)+'&event='+encodeURIComponent(WORKSPACE.event_name)+'&course='+encodeURIComponent(WORKSPACE.course_name||''):'');
  let weatherResizeObserver=null,weatherMutationObserver=null,weatherFitQueued=false;
  function fitWeatherFrame(){
   if(panels.weather.hidden||!weatherFrame.clientWidth)return;
@@ -912,11 +912,25 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
   }catch(e){}
  });
  window.addEventListener('resize',scheduleWeatherFit);
+ // Start the existing weather cloud client once authenticated, even if its tab is hidden.
+ // Preview sessions must not start background production sync.
+ const automaticWeatherSync=!CLOUD_READ_ONLY_PREVIEW&&!WORKSPACE_PILOT&&!location.pathname.includes('preview');
+ function ensureWeatherSync(){
+  if(!automaticWeatherSync||!document.body.classList.contains('golf-auth-ready'))return;
+  if(!weatherFrame.hasAttribute('src'))weatherFrame.src=weatherURL;
+  else try{weatherFrame.contentWindow?.gvmSyncWeatherLibrary?.();}catch(e){}
+ }
+ if(automaticWeatherSync){
+  if(document.body.classList.contains('golf-auth-ready'))ensureWeatherSync();
+  else{const observer=new MutationObserver(()=>{if(document.body.classList.contains('golf-auth-ready')){observer.disconnect();ensureWeatherSync();}});observer.observe(document.body,{attributes:true,attributeFilter:['class']});}
+  window.addEventListener('focus',ensureWeatherSync);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)ensureWeatherSync();});
+ }
  const historyTablesPanel=document.createElement('div');historyTablesPanel.className='panel';
  historyTablesPanel.innerHTML='<div class="panelhead"><h2>Tournament History Tables</h2></div><p class="note">Historical scoring and cached weather side by side. No additional weather API calls.</p><iframe title="Tournament History Tables" scrolling="no" style="display:block;width:100%;height:620px;border:0;border-radius:12px;background:#08111e;overflow:hidden"></iframe>';
  panels.historytables.appendChild(historyTablesPanel);
  const historyFrame=historyTablesPanel.querySelector('iframe');
- const historyURL='history-tables.html?v=20261130-venue11'+(WORKSPACE?'&workspace='+encodeURIComponent(WORKSPACE_ID):WORKSPACE_PILOT?'&pilot=1':'');
+ const historyURL='history-tables.html?v=20261208-venue12'+(WORKSPACE?'&workspace='+encodeURIComponent(WORKSPACE_ID):WORKSPACE_PILOT?'&pilot=1':'');
  let historyResizeObserver=null,historyMutationObserver=null,historyFitQueued=false;
  function fitHistoryFrame(){
   if(panels.historytables.hidden||!historyFrame.clientWidth)return;
@@ -1182,7 +1196,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
   if(key==='bestbets'){renderBestBets();refreshAccuracyBest();}
   if(key==='live'){if(!liveFrame.hasAttribute('src'))liveFrame.src=liveUrl;else requestAnimationFrame(fitLiveFrame);}
   if(key==='weather'){if(!weatherFrame.hasAttribute('src'))weatherFrame.src=weatherURL;else scheduleWeatherFit();}
-  if(key==='historytables'){if(!historyFrame.hasAttribute('src'))historyFrame.src=historyURL;else scheduleHistoryFit();}
+  if(key==='historytables'){ensureWeatherSync();if(!historyFrame.hasAttribute('src'))historyFrame.src=historyURL;else scheduleHistoryFit();}
   try{sessionStorage.setItem('gvm-v74-tab',key);}catch(e){}
  };
  for(const key of Object.keys(labels))buttons[key].addEventListener('click',()=>choose(key));

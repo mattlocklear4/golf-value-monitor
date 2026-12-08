@@ -943,7 +943,8 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
   }
  }
  window.gvmWatchRefresh=watchRender;
- $('watchRoundFilter').onchange=()=>{watchRender();refreshAccuracyBest();};$('watchTypeFilter').onchange=watchRender;
+ // The tab panel is still detached here; document.getElementById cannot find its controls yet.
+ watchPanel.querySelector('#watchRoundFilter').onchange=()=>{watchRender();refreshAccuracyBest();};watchPanel.querySelector('#watchTypeFilter').onchange=watchRender;
  function addWatchFilter(panel,id){const el=document.createElement('label');el.style.cssText='display:flex;align-items:center;gap:6px;margin:8px 0';const input=document.createElement('input');input.type='checkbox';input.id=id;input.onchange=()=>render();el.append(input,document.createTextNode('Starred / flagged players only'));panel.prepend(el);}
  const weatherPanel=document.createElement('div');weatherPanel.className='panel';
  weatherPanel.innerHTML='<div class="panelhead"><h2>Historical Weather</h2></div><p class="note">Historical wind, gusts, direction and rainfall. API requests run through a local or Netlify server; keys are never included in the browser.</p><iframe title="Historical Weather Dashboard" scrolling="no" style="display:block;width:100%;height:620px;border:0;border-radius:12px;background:#08111e;overflow:hidden"></iframe>';

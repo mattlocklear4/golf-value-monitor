@@ -471,7 +471,18 @@ function watchButton(entry,round=current){
  b.title=label+' · '+entry.name+(entry.prop?' · '+entry.side+' '+entry.prop+' · '+entry.book:'');b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(!!old));b.disabled=CLOUD_READ_ONLY_PREVIEW;
  b.onclick=e=>{e.preventDefault();e.stopPropagation();watchToggle(entry,round);};return b;
 }
-function watchStar(cell,name,round=current){if(cell)cell.prepend(watchButton({name,prop:'',book:'',side:''},round));}
+function watchStar(cell,name,round=current){
+ if(!cell)return;
+ const star=watchButton({name,prop:'',book:'',side:''},round);
+ if(cell.classList.contains('player-col')){
+  const nameLink=cell.querySelector('.gvm-history-link');
+  if(nameLink){
+   const row=document.createElement('div');row.className='gvm-player-name-wrap';
+   row.append(star,nameLink);cell.prepend(row);return;
+  }
+ }
+ cell.prepend(star);
+}
 function watchQuote(name,prop,book,side,line,odds,roi){return {name,prop,book,side,line:Number(line),odds:parseOdds(odds),roi:Number.isFinite(roi)?roi:null};}
 function watchCurrent(p,prop,book,side){
  const under=side==='Under',d=roundData();
@@ -917,7 +928,7 @@ $('cloudLogout').onclick=async()=>{cloudEnabled=false;clearTimeout(cloudTimer);c
  const watchPanel=document.createElement('div');watchPanel.className='panel';
  watchPanel.innerHTML='<div class="panelhead"><h2>Watchlist</h2><span class="help" id="watchCount"></span></div><p class="note">Star players to review across markets. Tap a bet flag once for review, twice for strong interest, and again to remove. Original line, odds and model ROI stay saved.</p><div class="toolbar"><label>Rounds<select id="watchRoundFilter"><option value="current">Current round</option><option value="all">All rounds</option></select></label><label>Show<select id="watchTypeFilter"><option value="all">All flags and stars</option><option value="strong">Strong interest</option><option value="review">Review later</option><option value="star">Starred players</option></select></label></div><div id="watchRows"></div>';
  panels.watchlist.append(watchPanel);
- const watchStyle=document.createElement('style');watchStyle.textContent='.gvm-watch-button{font-size:18px!important;line-height:1!important;min-width:29px;padding:4px!important;margin:0 3px;border:0!important;background:transparent!important;color:var(--muted,#9ba9bc)!important;cursor:pointer;vertical-align:middle}.gvm-watch-button[data-status=review]{color:#e8b44c!important}.gvm-watch-button[data-status=strong]{color:#46d999!important}.gvm-watch-button[data-status=star]{color:#e8b44c!important}.gvm-watch-item{border:1px solid #39506c;border-radius:10px;padding:12px;margin:10px 0}.gvm-watch-prices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}.gvm-watch-prices>div{background:rgba(100,150,200,.08);padding:9px;border-radius:6px}.gvm-watch-item textarea{width:100%;box-sizing:border-box;min-height:42px}.gvm-watch-item small{display:block;color:var(--muted)}';document.head.append(watchStyle);
+ const watchStyle=document.createElement('style');watchStyle.textContent='.gvm-watch-button{font-size:18px!important;line-height:1!important;min-width:29px;padding:4px!important;margin:0 3px;border:0!important;background:transparent!important;color:var(--muted,#9ba9bc)!important;cursor:pointer;vertical-align:middle}.gvm-watch-button[data-status=review]{color:#e8b44c!important}.gvm-watch-button[data-status=strong]{color:#46d999!important}.gvm-watch-button[data-status=star]{color:#e8b44c!important}.gvm-watch-item{border:1px solid #39506c;border-radius:10px;padding:12px;margin:10px 0}.gvm-watch-prices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}.gvm-watch-prices>div{background:rgba(100,150,200,.08);padding:9px;border-radius:6px}.gvm-watch-item textarea{width:100%;box-sizing:border-box;min-height:42px}.gvm-watch-item small{display:block;color:var(--muted)}';watchStyle.textContent+=".gvm-player-name-wrap{display:grid;grid-template-columns:26px minmax(0,1fr);align-items:center;gap:4px;width:100%;min-width:0}.gvm-player-name-wrap>.gvm-watch-button{width:26px;min-width:0!important;margin:0!important;padding:4px 0!important}.gvm-player-name-wrap>.gvm-history-link{display:block;width:100%;min-width:0;max-width:100%;white-space:normal!important;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.25}.board-table td.player-col:has(.gvm-player-name-wrap){white-space:normal;overflow:visible;text-overflow:clip}@media(max-width:700px){.board-table .player-col,#gvm-panel-bob .board-table .player-col{width:150px;min-width:150px;max-width:150px}.board-table td.player-col{max-width:150px}}";document.head.append(watchStyle);
  function watchText(tag,value,cls=''){const node=document.createElement(tag);node.textContent=value;node.className=cls;return node;}
  function watchFind(entry,round){
   const previous=current;try{current=String(round);const p=activePlayers(roundData()).find(p=>oddsPlayerKey(p.name)===oddsPlayerKey(entry.name))||{name:entry.name,oddsOnly:true};
